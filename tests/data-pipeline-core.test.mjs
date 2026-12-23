@@ -654,7 +654,8 @@ test('v0.9.0 help dialog closes on backdrop click and UI honors reduced-motion p
   assert.ok(html.includes("if(helpBackdropDown&&e.target===helpDialog&&e.detail>0)helpDialog.close()"));
   assert.match(html, /@media\(prefers-reduced-motion:reduce\)/);
   assert.match(html, /animation-duration:\.01ms!important/);
-  assert.match(html, /transition-duration:\.01ms!important/);
+  assert.match(html, /transition:none!important/);
+  assert.doesNotMatch(html, /transition-duration:\.01ms!important/);
 });
 
 test('v0.9.0 self-extract loader also honors reduced-motion preference', () => {

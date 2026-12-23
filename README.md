@@ -50,7 +50,7 @@ Just [open the demo](https://ttomohisa.github.io/htmlapps-data-pipeline-builder/
 3. Add an Input node, select a local file, connect the transforms you need, then connect one or more Output nodes.
 4. Choose **Run all outputs** and save the generated files from the result list.
 
-The standalone HTML does not need a server for data processing and has no runtime network dependency.
+The standalone HTML does not need a server for data processing and has no runtime network dependency. See [Offline verification](VERIFY_OFFLINE.md) to check the downloaded files yourself.
 
 ### Use a self-extracting HTML
 
@@ -79,7 +79,17 @@ When you expand a saved Recipe, assign each required input with the file picker 
 - **Use this Recipe** — Run it with the assigned files without replacing the current Canvas.
 - **Apply to Canvas** — Replace the current Canvas with the saved pipeline after confirmation.
 
+If this month’s file uses a different header, choose the file for that input and open **Map columns**. For example, match the file’s `Product code` to the recipe’s `SKU`, then run the recipe. The match applies to that file in this session; it does not rename columns in your source file, edit the saved recipe or alter the canvas. Replacing the file clears its matches. Leave a header as it is if it already matches the Recipe. Each resulting column name must be unique.
+
+[Example: map Product code to SKU](assets/screenshot-mapping-en.png)
+
 Saved Recipes remain available after reloading. The canvas is not automatically saved; unsaved edits, selected input files, and generated results do not survive a reload. Clearing site data can remove Recipes. For a portable backup, save a Pipeline JSON; it works even if browser storage is unavailable.
+
+### Check how many rows a join will produce
+
+Choose the Join node, set its type and keys, then use **Check join size** before running the pipeline. If two sales rows and two product-master rows share the same SKU, those rows make four matches, not two. The check counts rows from both inputs and reports the projected output, repeated keys and unmatched rows without building this join’s output table. It neither removes duplicate rows nor changes the join. A saved Recipe that contains a Join also lets you check it with the files you just assigned, including their column mappings.
+
+[Example: how two rows on each side become four matches](assets/screenshot-join-en.png)
 
 ### Pipeline JSON
 
@@ -159,7 +169,7 @@ The GitHub Pages version still requires the initial request to load the HTML pag
 - Parquet output is flat and Snappy-compressed.
 - Sum and Average require numeric values; invalid aggregate input is reported instead of being coerced silently.
 - Null and empty strings are treated as different values.
-- Preview shows up to 100 rows, although transforms such as Sort, Deduplicate, Join, Union, and Group By operate on the full upstream table before preview truncation.
+- Preview shows up to 100 rows. In any join mode, if the complete result would exceed 1,000,000 rows or 10,000,000 cells, the app stops before building that result. It does not return a shortened file. The size check and the selected Join’s limited preview do not need the full output table. Upstream steps can still need the entire input, so a smaller job may also exceed available memory.
 - Practical file size depends on browser and device memory because processing is local.
 - Recipes live only in the current browser profile unless you also keep a Pipeline JSON backup.
 

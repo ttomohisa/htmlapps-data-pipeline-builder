@@ -9,13 +9,14 @@ from pathlib import Path
 import re
 from time import sleep
 from urllib.error import URLError
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 from urllib.request import urlopen
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS = ("APP_SPEC.md", "CHANGELOG.md", "LICENSE", "README-FIRST.txt", "README.ja.md",
-        "README.md", "THIRD_PARTY_NOTICES.md", "app.config.json", "dependencies.json")
+DOCS = ("APP_SPEC.md", "CHANGELOG.md", "CONTRIBUTING.md", "LICENSE", "README-FIRST.txt",
+        "README.ja.md", "README.md", "THIRD_PARTY_NOTICES.md", "VERIFY_OFFLINE.md",
+        "app.config.json", "dependencies.json")
 BUILDS = ("dist/index.html", "dist/index.self-extract.html", "dist/dependency-manifest.json",
           "dist/self-extract-manifest.json", "dist/build-size-report.json")
 
@@ -82,6 +83,17 @@ def package(root=ROOT, pages=None):
             info.external_attr = 0o100644 << 16
             z.writestr(info, data, compress_type=ZIP_DEFLATED, compresslevel=9)
     with ZipFile(archive) as z:
+        # Check the links a recipient can actually open after extracting the ZIP.
+        # External links and same-document anchors need no archive entry.
+        entries = set(z.namelist())
+        for readme in ("README.md", "README.ja.md"):
+            for link in re.findall(r"\]\(([^\s)]+)\)", z.read(readme).decode("utf-8")):
+                target = urlparse(link)
+                if target.scheme or target.netloc or not target.path:
+                    continue
+                path = unquote(target.path).removeprefix("./")
+                if path not in entries:
+                    raise ValueError(f"Missing offline link target in {readme}: {link}")
         if sorted(z.namelist()) != sorted(files) or any(z.read(k) != v for k, v in files.items()):
             raise ValueError("ZIP verification failed")
     assets = [out / (prefix + suffix) for suffix in (".html", ".self-extract.html", ".zip")]

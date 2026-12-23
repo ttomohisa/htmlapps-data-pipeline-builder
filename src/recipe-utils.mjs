@@ -72,6 +72,32 @@ function inputNodes(graph) {
   return (graph?.nodes || []).filter(node => INPUT_TYPES.has(node.type));
 }
 
+// Offer only names known to belong to this input. At schema-changing steps stop
+// tracing: downstream names may have been generated or may belong to another input.
+function suggestedInputColumns(graph, inputId) {
+  const names=new Set(), visited=new Set(), pending=[inputId];
+  const nodes=new Map(graph.nodes.map(n=>[n.id,n]));
+  while(pending.length) {
+    const id=pending.pop();
+    if(visited.has(id)) continue;
+    visited.add(id);
+    for(const edge of graph.edges.filter(e=>e.source.nodeId===id)) {
+      const n=nodes.get(edge.target.nodeId); if(!n) continue;
+      const d=n.data||{};
+      const add=v=>{if(typeof v==='string' && v) names.add(v)};
+      if(n.type==='join') {for(const key of d.keys||[]) add(key[edge.target.portId]); continue}
+      if(n.type==='union') continue;
+      if(n.type==='group-by') {for(const c of d.groupColumns||[]) add(c); for(const a of d.aggregates||[]) if(a.operation!=='count') add(a.column);continue}
+      if(n.type==='rename-columns') {for(const rule of d.mappings||[]) add(rule.from);continue}
+      if(n.type!=='deduplicate'||d.mode==='selected') for(const c of d.columns||[]) add(c);
+      for(const rule of [...(d.keys||[]),...(d.conditions||[]),...(d.casts||[])]) add(rule.column);
+      if(n.type==='select-columns' && Array.isArray(d.columns)) continue;
+      pending.push(n.id);
+    }
+  }
+  return [...names];
+}
+
 function makeRecipe({ id, name, graph, now = Date.now() }) {
   const cleanName = String(name || '').trim();
   if (!cleanName) throw new TypeError('Recipe name is required.');
@@ -102,6 +128,6 @@ function normalizeRecipes(value) {
   return normalized.filter(item => item.name);
 }
 
-const RecipeUtils = Object.freeze({ INPUT_TYPES, sanitizeGraph, stringifyPipeline, parsePipeline, prepareForCanvas, inputNodes, makeRecipe, normalizeRecipes });
+const RecipeUtils = Object.freeze({ INPUT_TYPES, sanitizeGraph, stringifyPipeline, parsePipeline, prepareForCanvas, inputNodes, suggestedInputColumns, makeRecipe, normalizeRecipes });
 globalThis.RecipeUtils = RecipeUtils;
 export default RecipeUtils;
