@@ -37,8 +37,35 @@ function parsePipeline(text) {
     wrapped.cause = error;
     throw wrapped;
   }
-  const graph = document?.format === 'data-pipeline-builder' ? document.graph : document;
+  const wrapped = document?.format === 'data-pipeline-builder';
+  if (wrapped && document.schemaVersion !== 1) throw new TypeError('Unsupported pipeline document version.');
+  const graph = wrapped ? document.graph : document;
   return sanitizeGraph(graph);
+}
+
+// A partially wired graph is a valid draft. Validate its document shape, not whether it can run.
+function prepareForCanvas(graph, core, registry) {
+  const candidate = core.cloneGraph(sanitizeGraph(graph));
+  if (candidate.coreSchemaVersion !== core.CORE_SCHEMA_VERSION || candidate.app.id !== 'data-pipeline-builder' || candidate.app.schemaVersion !== 1) throw new TypeError('Unsupported pipeline graph version.');
+  core.assertValidGraph(candidate);
+  for (const node of candidate.nodes) {
+    const definition = registry.require(node.type);
+    if (node.definitionVersion > definition.definitionVersion || !node.data || typeof node.data !== 'object' || Array.isArray(node.data)) throw new TypeError('Invalid node definition.');
+    for (const [key, fallback] of Object.entries(definition.createDefaultData())) {
+      const value = node.data[key];
+      if (value == null) continue; // Unconfigured fields and the old Select Columns default.
+      if (Array.isArray(fallback) || fallback === null && key === 'columns') {
+        if (!Array.isArray(value)) throw new TypeError('Expected a list in node settings.');
+        const names = key === 'columns' || key === 'groupColumns';
+        if (value.some(entry => names ? typeof entry !== 'string' : !entry || typeof entry !== 'object' || Array.isArray(entry))) throw new TypeError('Invalid item in node settings.');
+      } else if (typeof value === 'object') throw new TypeError('Invalid scalar node setting.');
+    }
+  }
+  for (const edge of candidate.edges) {
+    const from = core.getNode(candidate, edge.source.nodeId), to = core.getNode(candidate, edge.target.nodeId);
+    if (!core.getPort(registry, from, edge.source.portId, 'output') || !core.getPort(registry, to, edge.target.portId, 'input')) throw new TypeError('Unknown pipeline connection.');
+  }
+  return candidate;
 }
 
 function inputNodes(graph) {
@@ -75,6 +102,6 @@ function normalizeRecipes(value) {
   return normalized.filter(item => item.name);
 }
 
-const RecipeUtils = Object.freeze({ INPUT_TYPES, sanitizeGraph, stringifyPipeline, parsePipeline, inputNodes, makeRecipe, normalizeRecipes });
+const RecipeUtils = Object.freeze({ INPUT_TYPES, sanitizeGraph, stringifyPipeline, parsePipeline, prepareForCanvas, inputNodes, makeRecipe, normalizeRecipes });
 globalThis.RecipeUtils = RecipeUtils;
 export default RecipeUtils;

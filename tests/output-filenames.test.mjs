@@ -91,7 +91,7 @@ function uiHarness() {
   const graph = Object.freeze({ nodes: Object.freeze(nodes), edges: Object.freeze([]) });
   const canvas = { getGraph: () => graph, setGraph() {} };
   const translations = html.slice(html.indexOf('const I18N='), html.indexOf('function loadStoredLanguage'));
-  const source = functionSource(['safeFilename', 'finalizeOutputFilename', 'formatBytes', 'escapeHtml', 'outputSaveLabel', 'syncResultFilename', 'createResultFilenameField', 'saveGeneratedResult', 'renderResultsList', 'renderRecipeResults', 'renderOutputInspector', 'saveOutput', 'saveRecipeOutput', 'applyLanguage']);
+  const source = functionSource(['safeFilename', 'finalizeOutputFilename', 'formatBytes', 'resultSize', 'escapeHtml', 'outputSaveLabel', 'syncResultFilename', 'createResultFilenameField', 'saveGeneratedResult', 'renderResultsList', 'renderRecipeResults', 'renderOutputInspector', 'saveOutput', 'saveRecipeOutput', 'applyLanguage']);
   const forbidden = () => { throw new Error('Filename editing must not change persistent state or rerun the pipeline'); };
   const make = new Function('document', '$', 'canvas', 'outputResults', 'activeRecipeResults', 'patchNodeData', 'persistRecipes', 'evaluateData', 'createOutputResult', `${translations}
     let lang='en'; const t=key=>I18N[lang][key]??key; ${html.split('\n').find(line => line.includes('const resultFilenameInputs='))}

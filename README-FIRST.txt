@@ -1,9 +1,11 @@
-Data Pipeline Builder v1.0.3
+Data Pipeline Builder v1.0.4
+
+Open dist/index.html from the extracted release ZIP in a browser. No server is required.
 
 Start here:
 - README.ja.md / README.md: overview and limitations
 - APP_SPEC.md: formal specification and milestone plan
-- VERIFY_OFFLINE.md: local-only verification notes
+- In the app: use ? for instructions, format limits, version, license and build time (UTC).
 
 Implemented input formats:
 - CSV / TSV
@@ -11,7 +13,7 @@ Implemented input formats:
 - Parquet (flat schemas; Uncompressed / Snappy / GZIP)
 
 Implemented transform / combine / output:
-- Select Columns / Rename / Sort / Limit / Cast / Deduplicate
+- Select Columns / Rename / Sort / Limit / Cast / Clean Text / Deduplicate
 - Filter Rows / Null Handling
 - Join / Union
 - Group By with Count / Sum / Average / Min / Max

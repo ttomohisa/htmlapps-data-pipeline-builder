@@ -8,15 +8,16 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: github-pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
+    permissions:
+      contents: read
+      pages: read
     runs-on: windows-latest
     timeout-minutes: 20
     outputs:
@@ -83,11 +84,17 @@ jobs:
             dist/index.self-extract.html
             dist/dependency-manifest.json
             dist/self-extract-manifest.json
+            dist/build-size-report.json
             dist/.nojekyll
           if-no-files-found: error
           retention-days: 14
 
   deploy:
+    permissions:
+      pages: write
+      id-token: write
+    outputs:
+      page-url: ${{ steps.deployment.outputs.page_url }}
     if: needs.build.outputs.pages-ready == 'true'
     needs: build
     runs-on: ubuntu-latest
@@ -99,3 +106,48 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+  release:
+    name: Release the deployed build on a version bump
+    needs: [build, deploy]
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Check the version change at this exact commit
+        id: gate
+        run: node scripts/release.cjs gate
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+
+      - name: Reuse the verified Pages build (do not rebuild)
+        if: steps.gate.outputs.publish == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: standalone-html-${{ github.sha }}
+          path: dist
+
+      - name: Package deployed files with offline documentation
+        if: steps.gate.outputs.publish == 'true'
+        run: python3 scripts/package-release.py --verify-pages "$PAGES_URL"
+        env:
+          PAGES_URL: ${{ needs.deploy.outputs.page-url }}
+
+      - name: Verify and publish immutable tag and assets
+        if: steps.gate.outputs.publish == 'true'
+        run: node scripts/release.cjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}

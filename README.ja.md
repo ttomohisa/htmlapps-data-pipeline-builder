@@ -6,11 +6,9 @@
 
 [English README](README.md)
 
-CSV / TSV / JSONL / Parquetの変換手順をノードで組み、別のファイルでも繰り返し使える完全ローカル処理のデータ変換ツールです。選択したデータファイルをアプリから外部サーバーへアップロードせず、ブラウザ内で処理します。
+表の読み込み、変換、書き出しをノードでつなぐアプリです。たとえば毎月の売上を店舗別に集計するとき、手順をRecipeに保存しておけば、翌月はファイルを選び直すだけで同じ集計ができます。データは端末の外に送りません。
 
 現在の対応範囲: `CSV / TSV / JSONL / Parquet Input → 各種変換 → Join / Union（縦に連結）→ Group By / グループ集計（件数・合計・平均・最小・最大）→ CSV / JSONL / Parquet Output`。CSV出力 / JSONL出力 / Parquet出力を同じパイプラインからまとめて作成できます。
-
-ダイアログを開いている間は背後のページをスクロールさせません。最後のダイアログを閉じると元に戻り、拡大中のエディターのスクロール固定はそのまま維持されます。
 
 ## 🚀 デモ
 
@@ -18,13 +16,15 @@ CSV / TSV / JSONL / Parquetの変換手順をノードで組み、別のファ�
 
 GitHub Pagesから最初のHTMLを読み込んだ後、ファイル解析、変換、Join / Union、集計、途中結果Preview、Recipe実行、出力生成はブラウザ内で行われます。アプリで選択したファイルが外部サーバーへ送信されることはありません。
 
-[![Data Pipeline Builderの画面](assets/screenshot.png)](https://ttomohisa.github.io/htmlapps-data-pipeline-builder/)
+[![架空のカフェ注文9件を時間帯別に集計し、CSVへ書き出した画面](assets/screenshot.png)](https://ttomohisa.github.io/htmlapps-data-pipeline-builder/)
+
+[スマートフォンでの表示](assets/screenshot-mobile.png)
 
 ## 主な機能
 
 - **データ変換の手順をノードで組む** — Input、変換、Join / Union、Group By、Outputをつなぎ、毎回スクリプトを書かずに処理手順を作れます。
 - **よく使う表形式を入出力** — CSV / TSV / JSONL / フラットなParquetを読み込み、CSV / JSONL / フラットなSnappy圧縮Parquetへ出力できます。
-- **日常的な整形をまとめて処理** — 列選択、列名変更、並び替え、行数制限、型変換、重複除去、行の絞り込み、Null処理に対応します。
+- **日常的な整形をまとめて処理** — 列選択、列名変更、並び替え、行数制限、型変換、文字列の整形、重複除去、行の絞り込み、Null処理に対応します。
 - **複数の表を結合・集計** — 2入力のJoin、2〜6入力のUnion、Count / Sum / Average / Min / Maxを使ったGroup Byに対応します。
 - **途中結果を確認しながら作る** — 列名、推定型、Null / 空値件数、Parquet物理型、先頭100行までのPreviewを確認できます。
 - **同じ手順を別ファイルで再利用** — Pipeline JSONでバックアップやGit管理を行うほか、端末内Recipeとして保存し、現在のCanvasを変えずに別ファイルへ実行できます。
@@ -45,7 +45,7 @@ GitHub Pagesから最初のHTMLを読み込んだ後、ファイル解析、変�
 
 ### 単一HTMLで使う
 
-1. 生成済みの `dist/index.html` を用意します。
+1. [GitHub Releases](https://github.com/ttomohisa/htmlapps-data-pipeline-builder/releases/latest) からアプリをダウンロードします。ZIP版は展開し、中の `dist/index.html` を使います。自分でビルドすることもできます。
 2. 現在のブラウザで開きます。
 3. Inputノードを追加してローカルファイルを選び、必要な変換ノードとOutputノードをつなぎます。
 4. **すべての出力を実行** を押し、結果一覧から必要なファイルを保存します。
@@ -58,52 +58,49 @@ GitHub Pagesから最初のHTMLを読み込んだ後、ファイル解析、変�
 
 ## 使い方
 
-1. CSV / TSV、JSONL、ParquetのいずれかのInputノードを追加します。
-2. Inspectorから入力ファイルを選択します。対応するファイル欄ではドラッグ＆ドロップも利用できます。
+1. 空のキャンバスで **入力を選ぶ** を押し、CSV / TSV、JSONL、Parquetのいずれかを押します。PCではノードをドラッグして置くこともできます。
+2. 入力の設定でファイルを選びます。スマートフォンでもファイル選択ボタンが使えます。PCではファイルをその欄にドロップしてもかまいません。
 3. 必要な変換ノードをつなぎます。途中結果Previewで列や値を確認しながら進められます。
 4. 複数の入力を扱う場合はJoinまたはUnion、集計する場合はGroup Byを追加します。
 5. CSV / JSONL / Parquet Outputをつなぎます。1つの上流データから複数Outputへ分岐できます。
 6. **すべての出力を実行** を押します。実行しただけではファイルは自動ダウンロードされません。
 7. 結果を確認し、必要なら **保存ファイル名** を変更して保存します。
 
+画面例では、1行が1件の注文で「時間帯」列があるCSVを使っています。**CSV入力 → グループ集計 → CSV出力** とつなぎ、「グループにする列」に「時間帯」を指定します。集計は件数のまま、出力する列の名前を「注文数」にします。朝3件・昼4件・夜2件なら、9行の明細が3行の集計になります。スマートフォンでは、出力側の丸、次のノードの入力側の丸の順にタップして接続できます。キーボードならそれぞれにフォーカスしてEnterまたはSpace、接続をやめるときはEscです。
+
 Canvasの結果カード・結果一覧・Quick Recipeの結果から、再実行せずに出力ごとの保存名を変更できます。CSV / JSONL / Parquetの拡張子は生成済みの形式に合わせて整え、入力済みでも重複させません。安全でない文字は置換し、空の名前は `output` にします。変更は現在の結果だけに適用し、出力設定・Pipeline JSON・Recipe・Undo / Redoは変更しません。再実行時は出力設定の名前に戻ります。
 
 ### Recipeで同じ処理を繰り返す
 
-**Recipeに保存** すると、現在のノード構成と設定をこのブラウザ内へ保存できます。入力ファイル本体とファイル名はRecipeへ保存しません。
+作業エリアの上にある **保存した手順・JSON** を開き、**Recipeに保存** を押します。このブラウザに残るのはノードの構成と設定です。入力ファイル本体とファイル名はRecipeへ保存しません。
 
 保存済みRecipeを展開すると、必要なInputごとにファイルを選択またはドラッグ＆ドロップできます。その後、次の2通りで利用できます。
 
 - **このRecipeを使う** — 現在のCanvasを変更せず、指定した別ファイルでRecipeを実行します。
 - **Canvasに反映** — 確認後、現在のCanvasを保存済みRecipeへ置き換えます。
 
-Recipeは現在のブラウザプロファイル内に保存されます。サイトデータを削除すると消える可能性があるため、持ち運びやバックアップが必要な場合はPipeline JSONも利用してください。
+保存したRecipeは再読み込み後も使えます。保存していないキャンバスの編集内容、選んだファイル、実行結果は残りません。サイトデータを消すとRecipeも消えます。別の端末に移すときや、ブラウザに保存できないときは、Pipeline JSONとして手元に保存してください。
 
 ### Pipeline JSON
 
-Pipeline JSONにはノード、設定、接続、配置を保存します。元の `File` objectや出力結果は含みません。読み込むとCanvasを復元し、Inputファイルは再度選択します。
+Pipeline JSONにはノード、設定、接続、配置を保存します。入力ファイル本体や実行結果は含みません。開いたら、実行前に入力ファイルを選び直してください。列名、絞り込み条件に書いた値、出力ファイル名は設定として残るので、JSONを人に渡す前に確認してください。
 
 ### 対応する処理
 
 | 分類 | ノード / 処理 |
 | --- | --- |
 | 入力 | CSV / TSV、JSONL、Parquet |
-| 基本変換 | 列を選択、列名を変更、並び替え、行数を制限、型を変換、重複を除去 |
+| 基本変換 | 列を選択、列名を変更、並び替え、行数を制限、型を変換、文字列を整える、重複を除去 |
 | 絞り込み | 行を絞り込む、欠損値を処理 |
 | 結合 | Join（Inner / Left / Right / Full）、Union（列名 / 列順） |
 | 集計 | Group By + Count / Sum / Average / Min / Max |
 | 出力 | CSV、JSONL、Parquet |
 
-## GitHub Pagesで公開する
+## GitHub Pagesとリリース
 
-このリポジトリには、単一HTMLをビルド・検証して `dist/` をGitHub Pagesへ公開するワークフローが含まれています。
+変更はPRにまとめます。`main` にマージすると、検証とGitHub Pagesへのデプロイが始まります。Pagesの公開元には **GitHub Actions** を指定してください。PRのプレビューではタグやReleaseは作りません。
 
-1. リポジトリを `htmlapps-data-pipeline-builder` としてGitHubへプッシュします。
-2. **Settings → Pages → Build and deployment → Source** で **GitHub Actions** を選択します。
-3. `main` へプッシュするか、Actions画面から **Deploy standalone app to GitHub Pages** を手動実行します。
-4. 成功後、`https://ttomohisa.github.io/htmlapps-data-pipeline-builder/` で公開されます。
-
-ワークフローではPowerShellの構文確認と `scripts/check-repository.ps1` を実行してからPages用artifactを作成します。
+リリース時は `app.config.json` と `package.json` のバージョンを上げ、[CHANGELOG.md](CHANGELOG.md) にその版の変更を書きます。公開された通常版・自己展開版のHTMLが検証済みのファイルと一致したら、そのコミットに `vX.Y.Z` タグを付け、通常版HTML・自己展開版HTML・ZIP・SHA-256チェックサムをGitHub Releaseに載せます。バージョンが変わらないマージでは新しいReleaseは作らず、同名のタグが別のコミットを指していた場合も移動しません。
 
 ## 開発とビルド
 

@@ -233,11 +233,11 @@ test('release metadata and docs keep Parquet shipped, not pending', () => {
   assert.match(notices, /snappyjs/i);
 });
 
-test('source badge shows a release version without a development suffix', () => {
+test('build version and timestamp belong to Help rather than the header', () => {
   const html = fs.readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
-  const app = JSON.parse(fs.readFileSync(new URL('../app.config.json', import.meta.url), 'utf8'));
-  assert.match(html, new RegExp(`<span class=\"version\">v${app.version.replaceAll('.', '\\.')}<\\/span>`));
-  assert.doesNotMatch(html, /-dev/);
+  assert.doesNotMatch(html.match(/<header\b[\s\S]*?<\/header>/)[0], /class="version"|>v\d+\.\d+/);
+  assert.ok(html.includes("$('buildVersion').textContent=APP_CONFIG.version"));
+  assert.ok(html.includes("new Date(BUILD_MANIFEST.generatedAtUtc)"));
 });
 
 test('Select Columns async inspector ignores stale detached hosts', () => {
@@ -248,7 +248,7 @@ test('Select Columns async inspector ignores stale detached hosts', () => {
 test('palette click placement staggers nodes instead of stacking every node at canvas center', () => {
   const html = fs.readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
   assert.match(html, /function paletteClickPosition\(\)/);
-  assert.match(html, /else options\.clientPosition=paletteClickPosition\(\)/);
+  assert.match(html, /clientPosition:clientPosition\|\|paletteClickPosition\(\)/);
 });
 
 test('v0.3 exposes all Basic Transform nodes in the palette and Consumer registry', () => {
@@ -283,8 +283,8 @@ test('release metadata, help, and docs continue to describe Basic Transform as s
   const readmeJa = fs.readFileSync(new URL('../README.ja.md', import.meta.url), 'utf8');
   assert.equal(pkg.version, app.version);
   assert.match(pkg.version, /^0\.[4-9]\.\d+$|^[1-9]\d*\./);
-  assert.match(html, new RegExp(`<span class=\"version\">v${app.version.replaceAll('.', '\\.')}<\\/span>`));
-  assert.match(html, /v0\.7\.\d+ supports|v0\.7\.\d+では/);
+  assert.ok(html.includes("$('buildVersion').textContent=APP_CONFIG.version"));
+  assert.match(html, /helpFormatsBody:'Inputs: CSV, TSV, JSONL and Parquet/);
   assert.match(readme, /Rename Columns/);
   assert.match(readme, /Deduplicate/);
   assert.match(readmeJa, /列名/);
@@ -339,7 +339,7 @@ test('Filter and Null Handling remain shipped in later releases', () => {
   const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const readmeJa = fs.readFileSync(new URL('../README.ja.md', import.meta.url), 'utf8');
   assert.equal(pkg.version, app.version);
-  assert.match(html, new RegExp(`<span class=\"version\">v${pkg.version.replace(/\./g,'\\.')}<\/span>`));
+  assert.ok(html.includes("$('buildVersion').textContent=APP_CONFIG.version"));
   assert.match(readme, /Filter Rows/);
   assert.match(readme, /Null Handling/);
   assert.match(readmeJa, /行を絞り込/);
@@ -390,7 +390,7 @@ test('Join and Union remain shipped in later releases', () => {
   const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const readmeJa = fs.readFileSync(new URL('../README.ja.md', import.meta.url), 'utf8');
   assert.equal(packageJson.version, config.version);
-  assert.match(html, new RegExp(`<span class=\"version\">v${packageJson.version.replace(/\./g,'\\.')}<\/span>`));
+  assert.ok(html.includes("$('buildVersion').textContent=APP_CONFIG.version"));
   assert.match(readme, /Join/);
   assert.match(readme, /Union/);
   assert.match(readmeJa, /結合/);
@@ -430,7 +430,7 @@ test('Group By and Aggregate remain shipped in later releases', () => {
   const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const readmeJa = fs.readFileSync(new URL('../README.ja.md', import.meta.url), 'utf8');
   assert.equal(pkg.version, app.version);
-  assert.match(html, new RegExp(`<span class=\"version\">v${pkg.version.replace(/\./g,'\\.')}<\/span>`));
+  assert.ok(html.includes("$('buildVersion').textContent=APP_CONFIG.version"));
   assert.match(readme, /Group By/);
   assert.match(readme, /Average/);
   assert.match(readmeJa, /グループ/);
@@ -488,7 +488,7 @@ test('multi-format outputs remain shipped in later releases', () => {
   const readmeJa = fs.readFileSync(new URL('../README.ja.md', import.meta.url), 'utf8');
   const first = fs.readFileSync(new URL('../README-FIRST.txt', import.meta.url), 'utf8');
   assert.equal(pkg.version, app.version);
-  assert.match(html, new RegExp(`<span class=\"version\">v${pkg.version.replace(/\./g,'\\.')}<\/span>`));
+  assert.ok(html.includes("$('buildVersion').textContent=APP_CONFIG.version"));
   assert.match(readme, /JSONL Output/);
   assert.match(readme, /Parquet Output/);
   assert.match(readme, /Run all outputs/i);
@@ -569,7 +569,7 @@ test('v0.8 release metadata and docs describe Recipe reuse as shipped', () => {
   const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const readmeJa = fs.readFileSync(new URL('../README.ja.md', import.meta.url), 'utf8');
   assert.equal(pkg.version, app.version);
-  assert.match(html, new RegExp(`<span class="version">v${pkg.version.replace(/\./g,'\\.')}<\/span>`));
+  assert.ok(html.includes("$('buildVersion').textContent=APP_CONFIG.version"));
   assert.match(readme, /Recipe/i);
   assert.match(readme, /Pipeline JSON/i);
   assert.match(readmeJa, /Recipe/);
@@ -614,12 +614,12 @@ test('v0.8.1 release metadata and docs describe the UX patch', () => {
   const changelog = fs.readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8');
   const readmeJa = fs.readFileSync(new URL('../README.ja.md', import.meta.url), 'utf8');
   assert.equal(pkg.version, app.version);
-  assert.match(html, new RegExp(`<span class="version">v${pkg.version.replace(/\./g,'\\.')}<\/span>`));
+  assert.ok(html.includes("$('buildVersion').textContent=APP_CONFIG.version"));
   assert.match(changelog, /## 0\.8\.1/);
   assert.match(readmeJa, /ドラッグ|ドロップ/);
 });
 
-test('v1.0.0 stable release metadata and release documentation are synchronized', () => {
+test('stable release metadata and release documentation are synchronized', () => {
   const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
   const app = JSON.parse(fs.readFileSync(new URL('../app.config.json', import.meta.url), 'utf8'));
   const html = fs.readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
@@ -627,16 +627,16 @@ test('v1.0.0 stable release metadata and release documentation are synchronized'
   const readme = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8');
   const readmeJa = fs.readFileSync(new URL('../README.ja.md', import.meta.url), 'utf8');
   const first = fs.readFileSync(new URL('../README-FIRST.txt', import.meta.url), 'utf8');
-  assert.equal(pkg.version, '1.0.3');
-  assert.equal(app.version, '1.0.3');
-  assert.match(html, /<span class="version">v1\.0\.3<\/span>/);
-  assert.match(html, /helpFormatsBody:'v1\.0\.3/);
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(app.version, pkg.version);
+  assert.ok(changelog.includes('## '+app.version+' '));
+  assert.ok(html.includes("helpFormatsBody:'"));
   assert.match(changelog, /## 1\.0\.0 - 2026-09-17/);
   assert.match(readme, /## 🚀 Live demo/);
   assert.match(readme, /assets\/screenshot-en\.png/);
   assert.match(readmeJa, /## 🚀 デモ/);
   assert.match(readmeJa, /assets\/screenshot\.png/);
-  assert.match(first, /v1\.0\.3/);
+  assert.ok(first.includes("v" + app.version));
   assert.ok(fs.existsSync(new URL('../assets/screenshot.png', import.meta.url)));
   assert.ok(fs.existsSync(new URL('../assets/screenshot-en.png', import.meta.url)));
 });
@@ -645,13 +645,13 @@ test('v0.9.0 localizes help and dialog close accessible names with the active la
   const html = fs.readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
   assert.match(html, /help:'使い方'/);
   assert.match(html, /help:'Help'/);
-  assert.match(html, /setButtonLabel\('helpBtn',t\('help'\)\)/);
+  assert.match(html, /setButtonLabel\('helpBtn',t\('helpTitle'\)\)/);
   assert.match(html, /document\.querySelector\('\[data-recipe-name-cancel\]'\)\?\.setAttribute\('aria-label',t\('close'\)\)/);
 });
 
 test('v0.9.0 help dialog closes on backdrop click and UI honors reduced-motion preference', () => {
   const html = fs.readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8');
-  assert.match(html, /\$\('helpDialog'\)\.addEventListener\('click',e=>\{if\(e\.target===\$\('helpDialog'\)\)\$\('helpDialog'\)\.close\(\)\}\)/);
+  assert.ok(html.includes("if(helpBackdropDown&&e.target===helpDialog&&e.detail>0)helpDialog.close()"));
   assert.match(html, /@media\(prefers-reduced-motion:reduce\)/);
   assert.match(html, /animation-duration:\.01ms!important/);
   assert.match(html, /transition-duration:\.01ms!important/);

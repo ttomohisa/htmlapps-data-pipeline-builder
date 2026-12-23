@@ -7,6 +7,9 @@ on:
       - main
     paths:
       - "src/**"
+      - "tests/**"
+      - "assets/screenshot*.png"
+      - ".github/workflows/deploy-pages.yml"
       - "scripts/**"
       - "app.config.json"
       - "dependencies.json"
@@ -37,6 +40,9 @@ jobs:
       - name: Build and verify standalone HTML
         shell: pwsh
         run: ./scripts/check-repository.ps1
+
+      - name: Verify release package without publishing
+        run: python scripts/package-release.py
 
       - name: Upload standalone artifact
         uses: actions/upload-artifact@v7
