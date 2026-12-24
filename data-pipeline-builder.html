@@ -171,6 +171,57 @@
       #mappingDialog .dialog-actions{flex:0 0 auto;gap:6px;padding:10px 12px}
       #mappingDialog .dialog-actions button{min-width:0;padding:7px 10px;font-size:14px;line-height:1.4}
     }
+
+    /* Browser Kitty header controls. Keep the touch targets on both layouts. */
+    [data-bk-actions] {
+      --bk-control-color: #666963;
+      --bk-control-hover: #20211f;
+      justify-content: flex-end;
+      align-items: center;
+      column-gap: 16px;
+    }
+    [data-bk-actions] > button[data-bk-action] {
+      box-sizing: border-box;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px;
+      min-width: 44px;
+      min-height: 44px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      box-shadow: none;
+      color: var(--bk-control-color);
+      font: 750 12px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: normal;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    [data-bk-actions] > [data-bk-action="help"] svg {
+      display: block;
+      width: 20px;
+      height: 20px;
+    }
+    [data-bk-actions] > button[data-bk-action]:hover {
+      color: var(--bk-control-hover);
+      background: transparent;
+      box-shadow: none;
+    }
+    [data-bk-actions] > button[data-bk-action]:active { transform: none; opacity: .65; }
+    [data-bk-actions] > button[data-bk-action]:focus:not(:focus-visible) { outline: none; }
+    [data-bk-actions] > button[data-bk-action]:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -3px;
+    }
+    @media (max-width: 680px), (pointer: coarse) {
+      [data-bk-actions] { column-gap: 8px; }
+    }
   </style>
 </head>
 <body>
@@ -182,10 +233,10 @@
           <h1 class="brand-name" data-i18n="appName">データ変換パイプライン</h1>
         </div>
       </div>
-      <div class="header-actions">
-        <button class="head-btn" id="langBtn" type="button" aria-label="Language">EN</button>
-        <button class="head-btn" id="helpBtn" type="button" aria-label="使い方">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.4 2.4 0 1 1 3.6 2.1c-.9.5-1.4 1-1.4 2.1M12 17h.01"/></svg>
+      <div class="header-actions" data-bk-actions>
+        <button class="head-btn" id="langBtn" type="button" aria-label="英語に切り替え" title="英語に切り替え" data-bk-action="language">EN</button>
+        <button class="head-btn" id="helpBtn" type="button" aria-label="使い方と注意事項" title="使い方と注意事項" data-bk-action="help" aria-haspopup="dialog" aria-controls="helpDialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.8 9a2.35 2.35 0 1 1 3.72 1.9c-.92.67-1.52 1.12-1.52 2.1"/><path d="M12 17h.01"/></svg>
         </button>
       </div>
     </div>
@@ -255,7 +306,7 @@
   <footer class="app-footer"><div class="footer-inner"><div class="footer-meta"><span id="footerVersion">—</span><span aria-hidden="true">·</span><span>MIT License</span></div><a class="footer-link" href="https://github.com/ttomohisa/htmlapps-data-pipeline-builder" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.86c-2.78.6-3.37-1.18-3.37-1.18-.45-1.15-1.11-1.46-1.11-1.46-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.99 1.03-2.69-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.03A9.6 9.6 0 0 1 12 6.82a9.6 9.6 0 0 1 2.5.34c1.91-1.3 2.75-1.03 2.75-1.03.55 1.38.2 2.4.1 2.65.64.7 1.03 1.6 1.03 2.69 0 3.85-2.34 4.69-4.57 4.94.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg>GitHub</a></div></footer>
   <div class="canvas-backdrop" id="canvasBackdrop" aria-hidden="true"></div>
 
-  <dialog id="helpDialog" aria-labelledby="helpHeading">
+  <dialog id="helpDialog" aria-labelledby="helpHeading" data-bk-panel="help">
     <div class="dialog-card">
       <div class="dialog-head"><h2 id="helpHeading" data-i18n="helpTitle">使い方と注意事項</h2><button class="dialog-close" data-close-dialog type="button" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="m6 6 12 12"/><path d="M18 6 6 18"/></svg></button></div>
       <div class="dialog-body">
@@ -4392,7 +4443,7 @@ globalThis.RecipeUtils = RecipeUtils;
   (()=>{
     'use strict';
     const APP_CONFIG={"$schema":"./schemas/app-config.schema.json","name":"Data Pipeline Builder","nameJa":"データ変換パイプライン","slug":"data-pipeline-builder","version":"1.1.0","description":"Build reusable local CSV / TSV / JSONL / Parquet pipelines with transforms, joins, aggregates, Recipes, and multi-format outputs.","descriptionJa":"CSV / TSV / JSONL / Parquetの変換・結合・集計手順をRecipeとして再利用し、CSV / JSONL / Parquetへ出力する完全ローカル処理ツール。","defaultLanguage":"auto","repository":{"owner":"ttomohisa","name":"htmlapps-data-pipeline-builder"},"build":{"output":"dist/index.html","blockRuntimeNetwork":true,"selfExtract":{"enabled":true,"output":"dist/index.self-extract.html"},"sizeBudget":{"readableWarningMb":40,"selfExtractWarningMb":30}}};
-    const BUILD_MANIFEST={"schemaVersion":2,"builder":"single-html-app-template/1.3","generatedAtUtc":"2026-12-23T23:21:35.6373116Z","app":{"name":"Data Pipeline Builder","slug":"data-pipeline-builder","version":"1.1.0"},"dependencies":[]};
+    const BUILD_MANIFEST={"schemaVersion":2,"builder":"single-html-app-template/1.3","generatedAtUtc":"2026-12-24T22:16:23.0469568Z","app":{"name":"Data Pipeline Builder","slug":"data-pipeline-builder","version":"1.1.0"},"dependencies":[]};
     const assetBundle={"schemaVersion":2,"dependencies":{}};
     const blobUrls=new Set();
     const assetByteCache=new Map();
@@ -4536,7 +4587,7 @@ globalThis.RecipeUtils = RecipeUtils;
 
     function syncCanvasEmpty(){if(!canvas)return;$('canvasEmpty').classList.toggle('hidden',canvas.getGraph().nodes.length>0)}
     function setButtonLabel(id,label){const button=$(id);if(!button)return;button.title=label;button.setAttribute('aria-label',label)}
-    function syncToolbarLabels(){if(!canvas)return;setButtonLabel('helpBtn',t('helpTitle'));setButtonLabel('langBtn',lang==='ja'?'Switch to English':'日本語に切り替え');document.querySelector('[data-recipe-name-cancel]')?.setAttribute('aria-label',t('close'));setButtonLabel('undoBtn',t('undo'));setButtonLabel('redoBtn',t('redo'));setButtonLabel('zoomOutBtn',t('zoomOut'));setButtonLabel('zoomInBtn',t('zoomIn'));setButtonLabel('fitBtn',t('fitView'));setButtonLabel('fitSelectionBtn',t('fitSelection'));setButtonLabel('expandBtn',t(document.body.classList.contains('canvas-expanded')?'restore':'expand'));setButtonLabel('gridBtn',t(canvas.snapToGrid?'gridOn':'gridOff'));setButtonLabel('helperBtn',t(canvas.helperLines?'helperOn':'helperOff'));setButtonLabel('minimapBtn',t(canvas.isMiniMapVisible()?'miniMapOn':'miniMapOff'));document.querySelector('.canvas-toolbar')?.setAttribute('aria-label',t('canvasTools'));document.querySelector('.mobile-tabs')?.setAttribute('aria-label',t('workspaceSections'));$('nodeCanvas').setAttribute('aria-label',t('canvasAria'));document.querySelectorAll('[data-close-dialog]').forEach(button=>button.setAttribute('aria-label',t('close')));if(canvas.miniMap)canvas.miniMap.setAttribute('aria-label',t('miniMapOn'))}
+    function syncToolbarLabels(){if(!canvas)return;setButtonLabel('helpBtn',t('helpTitle'));setButtonLabel('langBtn',lang==='ja'?'英語に切り替え':'Switch to Japanese');document.querySelector('[data-recipe-name-cancel]')?.setAttribute('aria-label',t('close'));setButtonLabel('undoBtn',t('undo'));setButtonLabel('redoBtn',t('redo'));setButtonLabel('zoomOutBtn',t('zoomOut'));setButtonLabel('zoomInBtn',t('zoomIn'));setButtonLabel('fitBtn',t('fitView'));setButtonLabel('fitSelectionBtn',t('fitSelection'));setButtonLabel('expandBtn',t(document.body.classList.contains('canvas-expanded')?'restore':'expand'));setButtonLabel('gridBtn',t(canvas.snapToGrid?'gridOn':'gridOff'));setButtonLabel('helperBtn',t(canvas.helperLines?'helperOn':'helperOff'));setButtonLabel('minimapBtn',t(canvas.isMiniMapVisible()?'miniMapOn':'miniMapOff'));document.querySelector('.canvas-toolbar')?.setAttribute('aria-label',t('canvasTools'));document.querySelector('.mobile-tabs')?.setAttribute('aria-label',t('workspaceSections'));$('nodeCanvas').setAttribute('aria-label',t('canvasAria'));document.querySelectorAll('[data-close-dialog]').forEach(button=>button.setAttribute('aria-label',t('close')));if(canvas.miniMap)canvas.miniMap.setAttribute('aria-label',t('miniMapOn'))}
     function syncToolbar(){if(!canvas)return;$('undoBtn').disabled=!canvas.canUndo();$('redoBtn').disabled=!canvas.canRedo();$('gridBtn').classList.toggle('active',canvas.snapToGrid);$('gridBtn').setAttribute('aria-pressed',String(canvas.snapToGrid));$('helperBtn').classList.toggle('active',canvas.helperLines);$('helperBtn').setAttribute('aria-pressed',String(canvas.helperLines));$('minimapBtn').classList.toggle('active',canvas.isMiniMapVisible());$('minimapBtn').setAttribute('aria-pressed',String(canvas.isMiniMapVisible()));$('minimapBtn').disabled=document.body.classList.contains('canvas-expanded');syncToolbarLabels()}
     function updateSelectionLabel(){if(!canvas)return;const count=canvas.getSelection().length;$('selectionLabel').textContent=canvas.getSelectedEdge()?t('connectionSelected'):count===1?t('nodeSelected'):count>1?`${count}${lang==='ja'?'ノード':' nodes'}`:t('noSelection')}
     function setStatus(title,detail=''){$('statusTitle').textContent=title;$('statusDetail').textContent=detail}
