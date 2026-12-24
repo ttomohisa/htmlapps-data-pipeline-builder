@@ -37,12 +37,65 @@ function parsePipeline(text) {
     wrapped.cause = error;
     throw wrapped;
   }
-  const graph = document?.format === 'data-pipeline-builder' ? document.graph : document;
+  const wrapped = document?.format === 'data-pipeline-builder';
+  if (wrapped && document.schemaVersion !== 1) throw new TypeError('Unsupported pipeline document version.');
+  const graph = wrapped ? document.graph : document;
   return sanitizeGraph(graph);
+}
+
+// A partially wired graph is a valid draft. Validate its document shape, not whether it can run.
+function prepareForCanvas(graph, core, registry) {
+  const candidate = core.cloneGraph(sanitizeGraph(graph));
+  if (candidate.coreSchemaVersion !== core.CORE_SCHEMA_VERSION || candidate.app.id !== 'data-pipeline-builder' || candidate.app.schemaVersion !== 1) throw new TypeError('Unsupported pipeline graph version.');
+  core.assertValidGraph(candidate);
+  for (const node of candidate.nodes) {
+    const definition = registry.require(node.type);
+    if (node.definitionVersion > definition.definitionVersion || !node.data || typeof node.data !== 'object' || Array.isArray(node.data)) throw new TypeError('Invalid node definition.');
+    for (const [key, fallback] of Object.entries(definition.createDefaultData())) {
+      const value = node.data[key];
+      if (value == null) continue; // Unconfigured fields and the old Select Columns default.
+      if (Array.isArray(fallback) || fallback === null && key === 'columns') {
+        if (!Array.isArray(value)) throw new TypeError('Expected a list in node settings.');
+        const names = key === 'columns' || key === 'groupColumns';
+        if (value.some(entry => names ? typeof entry !== 'string' : !entry || typeof entry !== 'object' || Array.isArray(entry))) throw new TypeError('Invalid item in node settings.');
+      } else if (typeof value === 'object') throw new TypeError('Invalid scalar node setting.');
+    }
+  }
+  for (const edge of candidate.edges) {
+    const from = core.getNode(candidate, edge.source.nodeId), to = core.getNode(candidate, edge.target.nodeId);
+    if (!core.getPort(registry, from, edge.source.portId, 'output') || !core.getPort(registry, to, edge.target.portId, 'input')) throw new TypeError('Unknown pipeline connection.');
+  }
+  return candidate;
 }
 
 function inputNodes(graph) {
   return (graph?.nodes || []).filter(node => INPUT_TYPES.has(node.type));
+}
+
+// Offer only names known to belong to this input. At schema-changing steps stop
+// tracing: downstream names may have been generated or may belong to another input.
+function suggestedInputColumns(graph, inputId) {
+  const names=new Set(), visited=new Set(), pending=[inputId];
+  const nodes=new Map(graph.nodes.map(n=>[n.id,n]));
+  while(pending.length) {
+    const id=pending.pop();
+    if(visited.has(id)) continue;
+    visited.add(id);
+    for(const edge of graph.edges.filter(e=>e.source.nodeId===id)) {
+      const n=nodes.get(edge.target.nodeId); if(!n) continue;
+      const d=n.data||{};
+      const add=v=>{if(typeof v==='string' && v) names.add(v)};
+      if(n.type==='join') {for(const key of d.keys||[]) add(key[edge.target.portId]); continue}
+      if(n.type==='union') continue;
+      if(n.type==='group-by') {for(const c of d.groupColumns||[]) add(c); for(const a of d.aggregates||[]) if(a.operation!=='count') add(a.column);continue}
+      if(n.type==='rename-columns') {for(const rule of d.mappings||[]) add(rule.from);continue}
+      if(n.type!=='deduplicate'||d.mode==='selected') for(const c of d.columns||[]) add(c);
+      for(const rule of [...(d.keys||[]),...(d.conditions||[]),...(d.casts||[])]) add(rule.column);
+      if(n.type==='select-columns' && Array.isArray(d.columns)) continue;
+      pending.push(n.id);
+    }
+  }
+  return [...names];
 }
 
 function makeRecipe({ id, name, graph, now = Date.now() }) {
@@ -75,6 +128,6 @@ function normalizeRecipes(value) {
   return normalized.filter(item => item.name);
 }
 
-const RecipeUtils = Object.freeze({ INPUT_TYPES, sanitizeGraph, stringifyPipeline, parsePipeline, inputNodes, makeRecipe, normalizeRecipes });
+const RecipeUtils = Object.freeze({ INPUT_TYPES, sanitizeGraph, stringifyPipeline, parsePipeline, prepareForCanvas, inputNodes, suggestedInputColumns, makeRecipe, normalizeRecipes });
 globalThis.RecipeUtils = RecipeUtils;
 export default RecipeUtils;

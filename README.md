@@ -6,11 +6,9 @@
 
 [日本語版 README](README.ja.md)
 
-A node-based, fully local browser tool for building repeatable CSV / TSV / JSONL / Parquet transformation pipelines without uploading selected data files to a server.
+Connect file inputs, transformations, and outputs to build a table-processing pipeline. Save the steps as a Recipe to run next month’s file the same way. The data stays in your browser.
 
 Current pipeline scope: `CSV / TSV / JSONL / Parquet Input → transforms → Join / Union → Group By → CSV Output / JSONL Output / Parquet Output`.
-
-While a modal dialog is open, the page behind it stays still. Closing the last dialog restores page scrolling; an expanded editor keeps its existing scroll lock.
 
 ## 🚀 Live demo
 
@@ -18,7 +16,9 @@ While a modal dialog is open, the page behind it stays still. Closing the last d
 
 GitHub Pages delivers the initial HTML. After it loads, file parsing, transforms, joins, aggregation, preview, Recipe execution, and output generation run locally in the browser. Files selected in the app are not uploaded by the app.
 
-[![Data Pipeline Builder screenshot](assets/screenshot-en.png)](https://ttomohisa.github.io/htmlapps-data-pipeline-builder/)
+[![Nine sample café orders grouped by time of day and exported to CSV](assets/screenshot-en.png)](https://ttomohisa.github.io/htmlapps-data-pipeline-builder/)
+
+[Phone view (Japanese)](assets/screenshot-mobile.png)
 
 ## Features
 
@@ -45,12 +45,12 @@ Just [open the demo](https://ttomohisa.github.io/htmlapps-data-pipeline-builder/
 
 ### Use the standalone HTML
 
-1. Build or download the generated `dist/index.html`.
+1. Get the app from [GitHub Releases](https://github.com/ttomohisa/htmlapps-data-pipeline-builder/releases/latest). If you download the ZIP, extract it and open `dist/index.html`. You can also build the file yourself.
 2. Open the file in a current browser.
 3. Add an Input node, select a local file, connect the transforms you need, then connect one or more Output nodes.
 4. Choose **Run all outputs** and save the generated files from the result list.
 
-The standalone HTML does not need a server for data processing and has no runtime network dependency.
+The standalone HTML does not need a server for data processing and has no runtime network dependency. See [Offline verification](VERIFY_OFFLINE.md) to check the downloaded files yourself.
 
 ### Use a self-extracting HTML
 
@@ -58,52 +58,59 @@ The standalone HTML does not need a server for data processing and has no runtim
 
 ## Usage
 
-1. Add a CSV / TSV, JSONL, or Parquet Input node.
-2. Choose the source file from the Inspector, or drop a file into supported file areas.
+1. On the empty canvas, press **Choose input**. Click or tap a CSV / TSV, JSONL, or Parquet input to add it. On desktop, you can also drag a node onto the canvas.
+2. Select a local file in the input settings. The file picker also works on a phone; dragging a file is optional.
 3. Connect the transform nodes you need. Intermediate previews help you confirm the result before export.
 4. For two or more inputs, use Join or Union. For summaries, add Group By and configure one or more aggregations.
 5. Connect CSV, JSONL, or Parquet Output nodes. One upstream table can fan out to several outputs.
 6. Select **Run all outputs**. Running the pipeline does not automatically download anything.
 7. Review each output, edit **Save filename** if needed, and save the files you want.
 
+To reproduce the screenshot, use a CSV with one order per row and a column named `Time`. Connect **CSV Input → Group By → CSV Output**. Under **Group columns**, select `Time`; keep the **Count** aggregation and name its output `Orders`. Nine orders (3 morning, 4 lunch, 2 evening) become three rows. To connect nodes on a phone, tap the output port and then the next input port. With a keyboard, focus each port and press Enter or Space; Escape cancels a pending connection.
+
 The Canvas result cards, result list, and Quick Recipe results let you rename each generated download without running the pipeline again. CSV / JSONL / Parquet extensions follow the generated format, including when an extension was already entered. Unsafe filename characters are replaced; an empty name becomes `output`. These names last for the current results only and do not change Output settings, Pipeline JSON, Recipes, or Undo / Redo. Running again starts from the saved Output settings.
 
 ### Reuse with Recipes
 
-Use **Save Recipe** to keep the current graph structure and settings in this browser. Input file contents and filenames are not stored in the Recipe.
+Open **Saved recipes & JSON** above the workspace. Use **Save Recipe** to keep the current graph structure and settings in this browser. Input file contents and filenames are not stored in the Recipe.
 
 When you expand a saved Recipe, assign each required input with the file picker or drag and drop. Then choose:
 
 - **Use this Recipe** — Run it with the assigned files without replacing the current Canvas.
 - **Apply to Canvas** — Replace the current Canvas with the saved pipeline after confirmation.
 
-Recipes are stored in the current browser profile. Clearing site data can remove them, so use Pipeline JSON when you need a portable backup.
+If this month’s file uses a different header, choose the file for that input and open **Map columns**. For example, match the file’s `Product code` to the recipe’s `SKU`, then run the recipe. The match applies to that file in this session; it does not rename columns in your source file, edit the saved recipe or alter the canvas. Replacing the file clears its matches. Leave a header as it is if it already matches the Recipe. Each resulting column name must be unique.
+
+[Example: map Product code to SKU](assets/screenshot-mapping-en.png)
+
+Saved Recipes remain available after reloading. The canvas is not automatically saved; unsaved edits, selected input files, and generated results do not survive a reload. Clearing site data can remove Recipes. For a portable backup, save a Pipeline JSON; it works even if browser storage is unavailable.
+
+### Check how many rows a join will produce
+
+Choose the Join node, set its type and keys, then use **Check join size** before running the pipeline. If two sales rows and two product-master rows share the same SKU, those rows make four matches, not two. The check counts rows from both inputs and reports the projected output, repeated keys and unmatched rows without building this join’s output table. It neither removes duplicate rows nor changes the join. A saved Recipe that contains a Join also lets you check it with the files you just assigned, including their column mappings.
+
+[Example: how two rows on each side become four matches](assets/screenshot-join-en.png)
 
 ### Pipeline JSON
 
-Pipeline JSON stores nodes, settings, connections, and layout. It intentionally excludes source `File` objects and generated output data. Opening a Pipeline JSON restores the graph and asks you to select the input files again.
+Pipeline JSON stores nodes, settings, connections, and layout. It intentionally excludes source `File` objects and generated output data. Opening a Pipeline JSON restores the graph; select the input files again to run it. If you share a Pipeline JSON, review column names, filter values, and output filenames first: these are settings and are included.
 
 ### Supported transforms
 
 | Category | Nodes / operations |
 | --- | --- |
 | Input | CSV / TSV, JSONL, Parquet |
-| Basic transforms | Select Columns, Rename Columns, Sort, Limit, Cast, Deduplicate |
+| Basic transforms | Select Columns, Rename Columns, Sort, Limit, Cast, Clean Text, Deduplicate |
 | Filtering | Filter Rows, Null Handling |
 | Combine | Join (Inner / Left / Right / Full), Union by name or position |
 | Aggregate | Group By with Count / Sum / Average / Min / Max |
 | Output | CSV, JSONL, Parquet |
 
-## Publish with GitHub Pages
+## GitHub Pages and releases
 
-The repository includes a workflow that builds the standalone HTML, verifies the repository, and deploys `dist/` to GitHub Pages.
+Open a PR for changes; merging to `main` runs the Pages build and repository checks. Pages must use **GitHub Actions** as its source. The PR preview is not a public release.
 
-1. Push the repository to GitHub as `htmlapps-data-pipeline-builder`.
-2. Open **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
-3. Push to `main`, or manually run **Deploy standalone app to GitHub Pages** from the Actions tab.
-4. After a successful deployment, the app is available at `https://ttomohisa.github.io/htmlapps-data-pipeline-builder/`.
-
-The workflow runs the PowerShell syntax check and `scripts/check-repository.ps1` before uploading the Pages artifact.
+For a release, bump the stable version in `app.config.json` and `package.json` and add its section to [CHANGELOG.md](CHANGELOG.md). After deployment, the workflow verifies that both HTML files served by Pages match the tested build. It then tags that exact commit (`vX.Y.Z`) and publishes the readable HTML, self-extracting HTML, ZIP and SHA-256 checksums. A same-version merge does not publish a new release; a conflicting tag is not moved.
 
 ## Development and build layout
 
@@ -162,7 +169,7 @@ The GitHub Pages version still requires the initial request to load the HTML pag
 - Parquet output is flat and Snappy-compressed.
 - Sum and Average require numeric values; invalid aggregate input is reported instead of being coerced silently.
 - Null and empty strings are treated as different values.
-- Preview shows up to 100 rows, although transforms such as Sort, Deduplicate, Join, Union, and Group By operate on the full upstream table before preview truncation.
+- Preview shows up to 100 rows. In any join mode, if the complete result would exceed 1,000,000 rows or 10,000,000 cells, the app stops before building that result. It does not return a shortened file. The size check and the selected Join’s limited preview do not need the full output table. Upstream steps can still need the entire input, so a smaller job may also exceed available memory.
 - Practical file size depends on browser and device memory because processing is local.
 - Recipes live only in the current browser profile unless you also keep a Pipeline JSON backup.
 

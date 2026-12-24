@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 - 2026-12-24
+
+- Match a replacement input file’s column names to the ones a saved Recipe expects. Matches belong to that selected file only, not to the saved Recipe, source file or Canvas.
+- Inspect a Join before materializing its rows: see the projected row count, duplicate keys, unmatched input rows and examples of matching duplicates. The check uses all input rows and the selected join type and keys. It is also available when running a saved Recipe. Any join whose complete output would exceed 1,000,000 rows or 10,000,000 cells stops before building that result.
+- Keep the original header colors and repair the disconnected node diagram above the empty canvas’s input chooser.
+- Start a pipeline from the empty canvas; keep Recipe and Pipeline JSON actions together above the editor. Inputs still accept local files through the file picker or drag and drop.
+- Move the version badge out of the header. Help lists the version, license and actual UTC build time; the footer remains a desktop-only element.
+- Preserve the last saved Recipe list when browser storage rejects an add, overwrite or deletion.
+- Discard results from an earlier run when its input or settings change. Publish a multi-output batch only after every output succeeds, and do not let an older Quick Recipe run replace a newer result.
+- Refresh the English, Japanese and mobile screenshots with a working CSV aggregation example and add illustrated examples of column mapping and join counts.
+- Publish the version tag and GitHub Release after verifying the two HTML files deployed to GitHub Pages. Reuse the tested files rather than rebuilding for the release.
+
 ## 1.0.3 - 2026-10-27
 
 - Keep the header version visible on narrow smartphones without overlapping the app name or language/Help controls.
@@ -14,7 +26,7 @@
 - Normalize icon brand color and exact 25% background corner radii without changing artwork.
 - Rebuild matching header, favicon, download alias, and self-extract representations.
 
-## Unreleased
+## Previously shipped (included in the 1.0.3 distribution)
 
 ### Added
 

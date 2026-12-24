@@ -498,14 +498,23 @@ function normalizedJoinType(type) {
   return ['inner', 'left', 'right', 'full'].includes(value) ? value : 'inner';
 }
 
+// Encode a typed tuple, rather than joining cell values with a separator that can occur in data.
+function joinKeyPart(value) {
+  if (value === null) return ['null'];
+  if (value instanceof Date) return ['date', value.toISOString()];
+  if (Array.isArray(value)) return ['array', value.map(joinKeyPart)];
+  if (typeof value === 'object') return ['object', Object.keys(value).sort().map(k => [k, joinKeyPart(value[k])])];
+  return [typeof value, String(value)];
+}
+
 function joinKeyValue(row, columns) {
   const values = [];
   for (const column of columns) {
-    const value = row?.[column];
-    if (value === null || value === undefined) return null;
-    values.push(stableValueKey(value));
+    const value = Object.hasOwn(row, column) ? row[column] : null;
+    if (value == null) return null;
+    values.push(joinKeyPart(value));
   }
-  return values.join('\u001e');
+  return JSON.stringify(values);
 }
 
 function joinedRightColumnNames(leftColumns, rightColumns) {
@@ -522,11 +531,14 @@ function joinedRightColumnNames(leftColumns, rightColumns) {
   return names;
 }
 
-function joinTables(left, right, options = {}) {
-  const type = normalizedJoinType(options?.type);
+function checkedJoinKeys(left, right, options) {
+  function headerName(table, raw) {
+    const exact = String(raw ?? '');
+    // Respect real surrounding spaces. Old hand-written recipes sometimes padded an unpadded key.
+    return table.columns.includes(exact) ? exact : exact.trim();
+  }
   const keys = (Array.isArray(options?.keys) ? options.keys : []).map(rule => ({
-    left: String(rule?.left ?? '').trim(),
-    right: String(rule?.right ?? '').trim()
+    left: headerName(left, rule?.left), right: headerName(right, rule?.right)
   })).filter(rule => rule.left || rule.right);
   if (!keys.length || keys.some(rule => !rule.left || !rule.right)) {
     throw tableError('INVALID_JOIN', 'Join requires at least one complete key pair.');
@@ -534,63 +546,127 @@ function joinTables(left, right, options = {}) {
   requireColumns(left, keys.map(rule => rule.left));
   requireColumns(right, keys.map(rule => rule.right));
 
-  const leftColumns = [...(left?.columns || [])];
-  const rightColumns = [...(right?.columns || [])];
-  const rightNames = joinedRightColumnNames(leftColumns, rightColumns);
-  const columns = [...leftColumns, ...rightColumns.map(column => rightNames.get(column))];
-  const leftKeyColumns = keys.map(rule => rule.left);
-  const rightKeyColumns = keys.map(rule => rule.right);
-  const rightIndex = new Map();
-  right.rows.forEach((row, index) => {
-    const key = joinKeyValue(row, rightKeyColumns);
-    if (key === null) return;
-    if (!rightIndex.has(key)) rightIndex.set(key, []);
-    rightIndex.get(key).push({ row, index });
-  });
-  const matchedRight = new Set();
-  const rows = [];
-  const combine = (leftRow, rightRow) => {
-    const out = {};
-    for (const column of leftColumns) out[column] = leftRow ? (leftRow[column] ?? null) : null;
-    for (const column of rightColumns) out[rightNames.get(column)] = rightRow ? (rightRow[column] ?? null) : null;
-    return out;
-  };
+  return [keys.map(rule => rule.left), keys.map(rule => rule.right)];
+}
 
-  for (const leftRow of left.rows) {
-    const key = joinKeyValue(leftRow, leftKeyColumns);
-    const matches = key === null ? [] : (rightIndex.get(key) || []);
-    if (matches.length) {
-      for (const match of matches) {
-        matchedRight.add(match.index);
-        rows.push(combine(leftRow, match.row));
+function summarizeJoin(left, right, options = {}) {
+  const [leftKeys, rightKeys] = checkedJoinKeys(left, right, options);
+  const type = normalizedJoinType(options.type);
+  function countKeys(rows, keys) {
+    const counts = new Map();
+    for (const row of rows) {
+      const id = joinKeyValue(row, keys);
+      if (id === null) continue;
+      const entry = counts.get(id);
+      if (entry) entry.count++;
+      else counts.set(id, {count: 1, row});
+    }
+    return counts;
+  }
+  const lc = countKeys(left.rows, leftKeys), rc = countKeys(right.rows, rightKeys);
+  let matchedPairs = 0n, leftUnmatched = left.rows.length, rightUnmatched = right.rows.length;
+  let leftDuplicates = 0, rightDuplicates = 0;
+  const examples = [];
+  for (const entry of rc.values()) if (entry.count > 1) rightDuplicates++;
+  for (const [id, a] of lc) {
+    if (a.count > 1) leftDuplicates++;
+    const b = rc.get(id);
+    if (!b) continue;
+    const pairs = BigInt(a.count) * BigInt(b.count);
+    matchedPairs += pairs;
+    leftUnmatched -= a.count;
+    rightUnmatched -= b.count;
+    if ((a.count > 1 || b.count > 1) && (examples.length < 5 || pairs > examples.at(-1).pairs)) {
+      examples.push({values: leftKeys.map(k => a.row[k]), left: a.count, right: b.count, pairs});
+      examples.sort((x,y) => x.pairs === y.pairs ? 0 : x.pairs > y.pairs ? -1 : 1);
+      if (examples.length > 5) examples.pop();
+    }
+  }
+  const projected = matchedPairs + BigInt(type === 'left' || type === 'full' ? leftUnmatched : 0)
+    + BigInt(type === 'right' || type === 'full' ? rightUnmatched : 0);
+  return {projected, leftRows:left.rows.length, rightRows:right.rows.length, leftDuplicates, rightDuplicates, leftUnmatched, rightUnmatched, examples};
+}
+
+function joinTables(left, right, options = {}) {
+  const [leftKeys, rightKeys] = checkedJoinKeys(left, right, options);
+  const type = normalizedJoinType(options.type);
+  const leftColumns = left.columns, rightColumns = right.columns;
+  const rightNames = joinedRightColumnNames(leftColumns, rightColumns);
+  const columns = [...leftColumns, ...rightColumns.map(c => rightNames.get(c))];
+  const limit = Number.isFinite(options.limit) ? Math.max(0, Math.floor(options.limit)) : Infinity;
+  // Full exports are atomic. Check real cardinality, not just input sizes, before
+  // allocating a potentially enormous result. Bounded previews intentionally remain available.
+  if (!Number.isFinite(limit)) {
+    const maxRows = 1_000_000n, maxCells = 10_000_000n, width = BigInt(columns.length);
+    const l = BigInt(left.rows.length), r = BigInt(right.rows.length);
+    const upperBound = l * r + l + r;
+    if (upperBound > maxRows || upperBound * width > maxCells) {
+      const {projected} = summarizeJoin(left,right,options);
+      if (projected > maxRows || projected * width > maxCells) {
+        throw tableError('JOIN_OUTPUT_TOO_LARGE','Join would exceed the in-memory result limit.',{projected,cells:projected*width});
       }
-    } else if (type === 'left' || type === 'full') {
-      rows.push(combine(leftRow, null));
     }
   }
-  if (type === 'right' || type === 'full') {
-    right.rows.forEach((rightRow, index) => {
-      if (!matchedRight.has(index)) rows.push(combine(null, rightRow));
-    });
+  // Index the secondary side so right joins do not materialize a throwaway left-ordered result.
+  const reverse = type === 'right';
+  const primary = reverse ? right : left, secondary = reverse ? left : right;
+  const primaryKeys = reverse ? rightKeys : leftKeys, secondaryKeys = reverse ? leftKeys : rightKeys;
+  const index = new Map(), matched = type === 'full' ? new Set() : null;
+  for (const row of secondary.rows) {
+    const key = joinKeyValue(row, secondaryKeys);
+    if (key === null) continue;
+    const group = index.get(key);
+    if (group) group.push(row); else index.set(key,[row]);
   }
-  if (type === 'right') {
-    // Rebuild right joins in right-row order so output order is predictable.
-    rows.length = 0;
-    const leftIndex = new Map();
-    left.rows.forEach((row, index) => {
-      const key = joinKeyValue(row, leftKeyColumns);
-      if (key === null) return;
-      if (!leftIndex.has(key)) leftIndex.set(key, []);
-      leftIndex.get(key).push({ row, index });
-    });
-    for (const rightRow of right.rows) {
-      const key = joinKeyValue(rightRow, rightKeyColumns);
-      const matches = key === null ? [] : (leftIndex.get(key) || []);
-      if (matches.length) for (const match of matches) rows.push(combine(match.row, rightRow));
-      else rows.push(combine(null, rightRow));
+  const rows = [];
+  let count = 0;
+  function append(a, b) {
+    const l = reverse ? b : a, r = reverse ? a : b;
+    const out = Object.create(null);
+    for (const c of leftColumns) out[c] = l && Object.hasOwn(l,c) ? l[c] ?? null : null;
+    for (const c of rightColumns) out[rightNames.get(c)] = r && Object.hasOwn(r,c) ? r[c] ?? null : null;
+    rows.push({...out});
+  }
+  for (const row of primary.rows) {
+    const key = joinKeyValue(row, primaryKeys), hits = index.get(key);
+    if (hits) {
+      matched?.add(key);
+      const n = Math.min(hits.length, limit - rows.length);
+      for (let i=0;i<n;i++) append(row,hits[i]);
+      count += hits.length;
+    } else if (type !== 'inner') {
+      count++;
+      if (rows.length < limit) append(row,null);
     }
   }
-  return { columns, rows, joinColumnMap: Object.fromEntries(rightNames) };
+  if (matched) {
+    for (const row of secondary.rows) {
+      if (matched.has(joinKeyValue(row,secondaryKeys))) continue;
+      count++;
+      if (rows.length < limit) append(null,row);
+    }
+  }
+  return {columns, rows, ...(Number.isFinite(limit) ? {totalRows:count} : {}), joinColumnMap:Object.fromEntries(rightNames)};
+}
+
+// A file alias belongs to one recipe run binding, never to graph data or the original file.
+// Preserve exact header spelling and types (including Parquet physical/logical schema).
+function mapInputColumns(data, rules) {
+  if (!rules?.length) return data;
+  const sources = new Map();
+  for (const {from,to} of rules) {
+    if (typeof from !== 'string' || typeof to !== 'string' || !to.trim() || sources.has(from)) throw tableError('INVALID_INPUT_MAPPING','Choose each source column only once.');
+    requireColumns(data,[from]); sources.set(from,to);
+  }
+  const columns = data.columns.map(c => sources.get(c) ?? c);
+  const seen = new Set();
+  for (const column of columns) {
+    if (seen.has(column)) throw tableError('COLUMN_NAME_COLLISION','Duplicate column after mapping.',{column});
+    seen.add(column);
+  }
+  const renamed={...data,columns,rows:data.rows.map(row=>Object.fromEntries(data.columns.map((c,i)=>[columns[i],Object.hasOwn(row,c) ? row[c] ?? null : null])))};
+  for (const key of ['schema','parquetSchema']) if (Array.isArray(data[key])) renamed[key]=data[key].map(c=>({...c,name:sources.get(c.name) ?? c.name}));
+  return renamed;
 }
 
 function unionSchemaMismatch(tables, mode, outputColumns) {
@@ -760,6 +836,8 @@ const DataTableUtils = Object.freeze({
   filterRows,
   handleNulls,
   joinTables,
+  summarizeJoin,
+  mapInputColumns,
   unionTables,
   groupByAggregate
 });

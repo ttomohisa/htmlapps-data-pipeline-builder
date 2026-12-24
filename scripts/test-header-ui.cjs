@@ -16,8 +16,13 @@ for (const target of targets) {
     assert.ok(payload, target + ': gzip payload exists');
     html = zlib.gunzipSync(Buffer.from(payload.trim(), 'base64')).toString('utf8');
   }
-  const css = html.match(/<style[^>]*>([\s\S]*?)<\/style>/)[1];
-  assert.doesNotMatch(css, /\.version\s*\{[^}]*display\s*:\s*none/, target + ': version is not hidden on narrow screens');
-  assert.match(css, /\.version\s*\{[^}]*flex\s*:\s*0 0 auto/, target + ': version does not shrink behind the title');
+  const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)[0];
+  assert.doesNotMatch(header, /class="version"|>v\d+\.\d+/, target + ': header contains no release label');
+  assert.match(header, /<h1 class="brand-name" data-i18n="appName">/);
+  assert.match(header, /id="langBtn"/); assert.match(header, /id="helpBtn"/);
+  const about = html.match(/<details class="build-details">[\s\S]*?<\/dl>/)[0];
+  for (const id of ['buildVersion', 'builtAt']) assert.match(about, new RegExp('id="' + id + '"'));
+  assert.match(about, /MIT License/);
+  assert.match(html, /new Date\(BUILD_MANIFEST\.generatedAtUtc\)/);
   console.log('PASS header UI: ' + target);
 }

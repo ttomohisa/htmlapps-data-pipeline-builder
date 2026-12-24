@@ -1,5 +1,21 @@
 # Data Pipeline Builder / データ変換パイプライン
 
+## v1.1.0 — 保存した手順の再利用と結合前の確認
+
+- 保存したRecipeの入力ごとに、選択したファイルの列名をRecipeで使う列名に対応付けられる。たとえば「商品コード」の値を「品番」として扱う。設定対象は今回選んだファイルで、元ファイル・Recipe・キャンバスは変更しない。別ファイルへの差し替えと再読み込みで解除する。Pipeline JSONやブラウザに対応表を書き込まない。
+- Joinノードでは、選択した結合の種類・すべてのキーを用いて左右の入力行数と予定出力行数を表示する。左右それぞれの重複キー数と、一致する相手がいない行数を区別する。現在のJoinの出力行を作らずに両側の全行を調べる。キーにNullがある行は結合で一致しない。確認は重複除去や結合の実行ではない。Joinを含む保存済みRecipeからも、割り当てた入力と列名の対応を使って確認できる。1つのJoinの全件出力が100万行または1,000万セルを超えると、展開前にエラーとして止める。出力を一部に切り詰めない。
+- 例：左側が A・A・B、右側が A・A・C なら、重複キーは左右各1種類、不一致は各1行。Aの組み合わせが4通りなので、予定行数はInnerで4、LeftまたはRightで5、Fullで6。
+
+### 編集画面と保存操作
+
+- 大きな導入見出しではなく、扱うファイルと変換手順を一文で示す。PCのローカル処理表示は残し、狭い画面では非表示にする。
+- ヘッダーは従来の背景色（#f5f5f2を94%で重ねる）・境界色・タイトル色を維持する。空のキャンバスにある図は、2つのノードを1本の線でつなぐ。アプリのロゴとは別の案内用アイコンである。
+- ヘッダーにはアプリのアイコンと名前、言語切替、ヘルプだけを置く。日英とも同じ書体・サイズを使い、320pxでも名前と操作が重ならないこと。バージョン、MITライセンス、ビルド時のUTC日時はヘルプ末尾の「アプリ情報」にまとめる。フッターはPCのみ。
+- 空のキャンバスから入力の一覧へ移動できる。ノードはクリック／タップでも追加でき、ファイル選択にドラッグを必須としない。ノードの入出力と接続線は作業の中心として残す。
+- Recipeの一覧とPipeline JSONの操作は作業エリア上部で開閉できる。Recipeの追加・上書き・削除では、ストレージへの書き込みが成功してから一覧に反映する。保存に失敗した場合はエラーを示し、直前の一覧を保つ。
+- 複数出力はすべて成功したときだけ結果を表示する。処理中に入力や設定が変わった場合、古い処理の結果で新しい結果を上書きしない。Quick Recipeを続けて実行した場合も、前の実行結果を後から表示しない。
+- 既存のPipeline JSON（schemaVersion 1）と保存済みRecipeを読み込めること。入力ファイルと出力結果はどちらにも保存しない。
+
 ## v1.0.2 — Modal background scrolling
 
 - While any native dialog is modal, both document roots stop background scrolling. Closing the final modal restores normal scrolling without removing the independent expanded-workspace lock.
@@ -1795,6 +1811,3 @@ Node Editor Coreの既存機能をConsumer側で再実装しない。
 既存Coreに不足がある場合は、まずCore APIで解決できないか確認する。
 
 コード変更後は毎回、適切なGitコミットメッセージ案も提示する。
-## Header visibility
-
-Keep the header version visible on narrow smartphones without overlapping the app name or language/Help controls. Verify Japanese and English at 320px, 360px, 390px and desktop widths.

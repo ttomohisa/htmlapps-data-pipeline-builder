@@ -243,7 +243,7 @@ test('Cast converts supported scalar types and can turn failures into null', () 
     { column: 'date', type: 'date' },
     { column: 'created', type: 'timestamp' }
   ], 'null');
-  assert.deepEqual(result.rows[0], { id: 12, price: 3.5, active: true, date: '2026-09-17', created: '2026-09-17T08:30:00.000Z' });
+  assert.deepEqual(result.rows[0], { id: 12, price: 3.5, active: true, date: '2026-09-17', created: new Date(2026, 8, 17, 8, 30).toISOString() });
   assert.deepEqual(result.rows[1], { id: null, price: null, active: false, date: null, created: null });
 });
 
