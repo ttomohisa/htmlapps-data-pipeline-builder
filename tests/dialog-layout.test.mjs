@@ -14,7 +14,13 @@ if (process.env.VERIFY_DIALOG_ARTIFACTS === '1') {
   assert.ok(payload, 'self-extract payload must exist');
   const restored = gunzipSync(Buffer.from(payload, 'base64')).toString('utf8');
   assert.equal(restored, readable, 'self-extract must restore exact readable bytes');
-  const stable = html => html.replace(/("generatedAtUtc"\s*:\s*")[^"]*(")/g, '$1BUILD_TIME$2');
+function normalizeAboutBuild(value) {
+  return value.replace(/ data-built="\d{4}-\d\d-\d\d \d\d:\d\d UTC" data-revision="(?:[a-f0-9]{40})?"/g, ' data-built="BUILD_TIME" data-revision=""')
+    .replace(/(https:\/\/github\.com\/ttomohisa\/htmlapps-data-pipeline-builder)\/tree\/[0-9a-f]{40}(?=["<])/g, '$1')
+    .replace(/(<span data-bk-en>Built<\/span><\/dt><dd>)\d{4}-\d\d-\d\d \d\d:\d\d UTC<\/dd>/g, '$1BUILD_TIME</dd>');
+}
+
+  const stable = html => normalizeAboutBuild(html).replace(/("generatedAtUtc"\s*:\s*")[^"]*(")/g, '$1BUILD_TIME$2');
   assert.equal(stable(root), stable(readable), 'root and readable releases must agree');
   artifacts.push(['root', root], ['readable', readable], ['self-extracted', restored]);
 }

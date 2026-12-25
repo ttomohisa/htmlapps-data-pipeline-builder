@@ -335,6 +335,7 @@ $manifest = [ordered]@{
 
 Write-Step "Generating standalone HTML"
 $template = [System.IO.File]::ReadAllText($TemplatePath, [System.Text.Encoding]::UTF8)
+$template = & (Join-Path $Root 'scripts/expand-app-info.ps1') -Template $template -Timestamp $manifest.generatedAtUtc
 if (-not (Test-Path -LiteralPath $NodeEditorCorePath -PathType Leaf)) { throw "Node Editor Core source was not found: $NodeEditorCorePath" }
 $coreSource = [System.IO.File]::ReadAllText($NodeEditorCorePath, [System.Text.Encoding]::UTF8)
 $coreSource = $coreSource.Replace("export default NodeEditorCore;", "")

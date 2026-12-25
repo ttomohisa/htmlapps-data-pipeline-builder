@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
+- Add a version-only copy action with a manual fallback when clipboard access is denied.
+
 ## 1.1.0 - 2026-12-24
 
 - Match a replacement input file’s column names to the ones a saved Recipe expects. Matches belong to that selected file only, not to the saved Recipe, source file or Canvas.

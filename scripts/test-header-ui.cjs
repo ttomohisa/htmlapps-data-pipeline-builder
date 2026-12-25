@@ -20,7 +20,7 @@ for (const target of targets) {
   assert.doesNotMatch(header, /class="version"|>v\d+\.\d+/, target + ': header contains no release label');
   assert.match(header, /<h1 class="brand-name" data-i18n="appName">/);
   assert.match(header, /id="langBtn"/); assert.match(header, /id="helpBtn"/);
-  const about = html.match(/<details class="build-details">[\s\S]*?<\/dl>/)[0];
+  const about = html.match(/<details data-bk-about class="build-details">[\s\S]*?<\/dl>/)[0];
   for (const id of ['buildVersion', 'builtAt']) assert.match(about, new RegExp('id="' + id + '"'));
   assert.match(about, /MIT License/);
   assert.match(html, /new Date\(BUILD_MANIFEST\.generatedAtUtc\)/);

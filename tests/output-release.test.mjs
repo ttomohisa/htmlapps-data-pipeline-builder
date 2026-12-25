@@ -7,7 +7,13 @@ import { spawnSync } from 'node:child_process';
 
 const read = path => fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const source = read('src/index.template.html');
-const normalizeBuild = text => text.replace(/"generatedAtUtc":"[^"]*"/g, '"generatedAtUtc":"BUILD_TIME"');
+function normalizeAboutBuild(value) {
+  return value.replace(/ data-built="\d{4}-\d\d-\d\d \d\d:\d\d UTC" data-revision="(?:[a-f0-9]{40})?"/g, ' data-built="BUILD_TIME" data-revision=""')
+    .replace(/(https:\/\/github\.com\/ttomohisa\/htmlapps-data-pipeline-builder)\/tree\/[0-9a-f]{40}(?=["<])/g, '$1')
+    .replace(/(<span data-bk-en>Built<\/span><\/dt><dd>)\d{4}-\d\d-\d\d \d\d:\d\d UTC<\/dd>/g, '$1BUILD_TIME</dd>');
+}
+
+const normalizeBuild = text => normalizeAboutBuild(text).replace(/"generatedAtUtc":"[^"]*"/g, '"generatedAtUtc":"BUILD_TIME"');
 
 test('tracked standalone includes the current result filename UI and behavior', () => {
   const standalone = read('data-pipeline-builder.html');
