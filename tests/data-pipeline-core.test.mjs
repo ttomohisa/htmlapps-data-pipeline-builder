@@ -110,7 +110,10 @@ test('source template blocks runtime connections and embeds Core at build time',
   assert.match(html, /function stringifyDelimited/);
   assert.match(html, /let canvas=null/);
   assert.doesNotMatch(html, /ensureDuckDB|read_csv_auto|AsyncDuckDB|arrowRows/);
-  assert.match(html, /new NodeEditorCore\.NodeCanvas/);
+  assert.match(html, /class AppNodeCanvas extends NodeEditorCore\.NodeCanvas/);
+  assert.match(html, /new AppNodeCanvas\(\{getAccessibilityMessage:canvasMessage/);
+  assert.match(html, /setAttribute\('aria-pressed',String\(id===this\.selectedEdgeId\)\)/);
+  assert.match(html, /setAttribute\('aria-current',String\(this\.selectedNodeIds\.has\(id\)\)\)/);
 });
 
 
@@ -123,7 +126,7 @@ test('language storage access is non-fatal', () => {
 test('NodeCanvas initialization callbacks are guarded before canvas assignment', () => {
   const htmlPath = fileURLToPath(new URL('../src/index.template.html', import.meta.url));
   const html = fs.readFileSync(htmlPath, 'utf8');
-  assert.match(html, /let canvas=null;\s*canvas=new NodeEditorCore\.NodeCanvas/);
+  assert.match(html, /let canvas=null;[\s\S]*?class AppNodeCanvas extends NodeEditorCore\.NodeCanvas[\s\S]*?canvas=new AppNodeCanvas/);
   assert.match(html, /onSelectionChange:\(\)=>\{if\(!canvas\)return;/);
   assert.match(html, /onChange:\(next,change\)=>\{if\(!canvas\)return;/);
 });
