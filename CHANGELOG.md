@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 - 2026-12-26
+
+- Label the CSV delimiter, distinguish current nodes from pressed connections and announce editor actions in the selected language.
+
 ## Unreleased
 
 - Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
