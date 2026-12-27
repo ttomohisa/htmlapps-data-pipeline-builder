@@ -63,10 +63,10 @@ test('a rejected recipe write leaves the shelf, assigned files and running recip
   const init=new Function('RecipeUtils','graph','prior',`
     const lang='en', t=key=>key, RECIPE_STORAGE_KEY='recipes'; let recipes=[prior],name='New';
     const writes=[],toasts=[],cancelled=[],renders=[],quickRecipeFiles=new Map([['saved',1]]),openRecipeIds=new Set(['saved']);
-    const localStorage={setItem(k,v){writes.push(JSON.parse(v));throw Error('quota');}};
+    const localStorage={getItem(){return JSON.stringify([prior]);},setItem(k,v){writes.push(JSON.parse(v));throw Error('quota');}};
     const canvas={getGraph:()=>graph},openRecipeNameDialog=async()=>name,askConfirm=async()=>true;
     const cancelRecipeRun=id=>cancelled.push(id),renderRecipeShelf=()=>renders.push(true),toast=m=>toasts.push(m);
-    ${['persistRecipes','saveCurrentRecipe','deleteRecipe'].map(implementation).join('\n')}
+    ${['loadRecipes','refreshRecipes','recipeChanged','persistRecipes','saveCurrentRecipe','deleteRecipe'].map(implementation).join('\n')}
     return {saveCurrentRecipe,deleteRecipe,getRecipes:()=>recipes,setName:n=>name=n,writes,toasts,cancelled,renders,quickRecipeFiles,openRecipeIds};
   `);
   const app=init(recipe,graph,prior), original=structuredClone(prior);
@@ -96,4 +96,25 @@ test('rejected Pipeline JSON cannot discard the current input, results, or edit 
   const app=init(recipe,core,registry);
   await app.openPipelineFile({text:async()=>JSON.stringify(source)});
   assert.deepEqual(app.effects,[]);assert.deepEqual([...app.fileRuntime],[['current','original-file']]);assert.deepEqual(app.toasts,['invalidPipeline']);
+});
+
+test('a stale recipe confirmation cannot change a recipe replaced in another tab',async()=>{
+  const graph=core.createGraph({appId:'data-pipeline-builder'}), prior=recipe.makeRecipe({id:'saved',name:'Weekly',graph,now:1});
+  const init=new Function('RecipeUtils','prior',`
+    const lang='en', t=key=>key, RECIPE_STORAGE_KEY='recipes';
+    let recipes=[prior],saved=[prior];
+    const writes=[],toasts=[],quickRecipeFiles=new Map(),openRecipeIds=new Set();
+    const localStorage={getItem:()=>JSON.stringify(saved),setItem:(k,v)=>writes.push(v)};
+    const openRecipeNameDialog=async()=>prior.name,askConfirm=async()=>{saved=[{...prior,updatedAt:2}];return true;};
+    const cancelRecipeRun=()=>{},renderRecipeShelf=()=>{},toast=m=>toasts.push(m);
+    ${['loadRecipes','refreshRecipes','recipeChanged','persistRecipes','saveCurrentRecipe','deleteRecipe'].map(implementation).join('\n')}
+    return {saveCurrentRecipe,deleteRecipe,getRecipes:()=>recipes,writes,toasts};
+  `);
+  for(const action of ['saveCurrentRecipe','deleteRecipe']){
+    const app=init(recipe,prior);
+    await app[action]('saved');
+    assert.equal(app.writes.length,0);
+    assert.equal(app.getRecipes()[0].updatedAt,2);
+    assert.match(app.toasts[0],/another tab/);
+  }
 });
