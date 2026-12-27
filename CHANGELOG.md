@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3 - 2026-12-28
+
+- Saving a recipe keeps recipes added in another tab. If the selected recipe changes during confirmation, the list refreshes without overwriting or deleting it.
+
 ## 1.1.2 - 2026-12-27
 
 - Nodes keep their names and selection state. Assistive technology can distinguish the node palette from the settings panel.

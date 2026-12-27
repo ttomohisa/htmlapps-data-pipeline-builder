@@ -388,7 +388,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.</pre></details>
-        <div data-bk-info data-name="Data Pipeline Builder" data-version="1.1.2" data-built="2026-12-27 13:48 UTC" data-revision="" data-variant="">
+        <div data-bk-info data-name="Data Pipeline Builder" data-version="1.1.3" data-built="2026-12-27 16:58 UTC" data-revision="" data-variant="">
           <p class="bk-credit">Copyright (c) 2026 ttomohisa</p>
           <div class="bk-source"><span data-bk-ja>ソースコード</span><span data-bk-en>Source code</span><a data-bk-source href="https://github.com/ttomohisa/htmlapps-data-pipeline-builder" rel="noopener noreferrer" target="_blank">https://github.com/ttomohisa/htmlapps-data-pipeline-builder</a></div>
           <div class="bk-actions">
@@ -4546,8 +4546,8 @@ globalThis.RecipeUtils = RecipeUtils;
   <script>
   (()=>{
     'use strict';
-    const APP_CONFIG={"$schema":"./schemas/app-config.schema.json","name":"Data Pipeline Builder","nameJa":"データ変換パイプライン","slug":"data-pipeline-builder","version":"1.1.2","description":"Build reusable local CSV / TSV / JSONL / Parquet pipelines with transforms, joins, aggregates, Recipes, and multi-format outputs.","descriptionJa":"CSV / TSV / JSONL / Parquetの変換・結合・集計手順をRecipeとして再利用し、CSV / JSONL / Parquetへ出力する完全ローカル処理ツール。","defaultLanguage":"auto","repository":{"owner":"ttomohisa","name":"htmlapps-data-pipeline-builder"},"build":{"output":"dist/index.html","blockRuntimeNetwork":true,"selfExtract":{"enabled":true,"output":"dist/index.self-extract.html"},"sizeBudget":{"readableWarningMb":40,"selfExtractWarningMb":30}}};
-    const BUILD_MANIFEST={"schemaVersion":2,"builder":"single-html-app-template/1.3","generatedAtUtc":"2026-12-27T13:48:09.3190635Z","app":{"name":"Data Pipeline Builder","slug":"data-pipeline-builder","version":"1.1.2"},"dependencies":[]};
+    const APP_CONFIG={"$schema":"./schemas/app-config.schema.json","name":"Data Pipeline Builder","nameJa":"データ変換パイプライン","slug":"data-pipeline-builder","version":"1.1.3","description":"Build reusable local CSV / TSV / JSONL / Parquet pipelines with transforms, joins, aggregates, Recipes, and multi-format outputs.","descriptionJa":"CSV / TSV / JSONL / Parquetの変換・結合・集計手順をRecipeとして再利用し、CSV / JSONL / Parquetへ出力する完全ローカル処理ツール。","defaultLanguage":"auto","repository":{"owner":"ttomohisa","name":"htmlapps-data-pipeline-builder"},"build":{"output":"dist/index.html","blockRuntimeNetwork":true,"selfExtract":{"enabled":true,"output":"dist/index.self-extract.html"},"sizeBudget":{"readableWarningMb":40,"selfExtractWarningMb":30}}};
+    const BUILD_MANIFEST={"schemaVersion":2,"builder":"single-html-app-template/1.3","generatedAtUtc":"2026-12-27T16:58:37.0765974Z","app":{"name":"Data Pipeline Builder","slug":"data-pipeline-builder","version":"1.1.3"},"dependencies":[]};
     const assetBundle={"schemaVersion":2,"dependencies":{}};
     const blobUrls=new Set();
     const assetByteCache=new Map();
@@ -4894,8 +4894,35 @@ globalThis.RecipeUtils = RecipeUtils;
     function createResultFilenameField(result,isCurrent){const label=document.createElement('label');label.className='result-filename';const title=document.createElement('span');title.textContent=t('saveFilename');const input=document.createElement('input');input.type='text';input.dataset.resultFilename='';input.value=result.filenameDraft??result.filename;input.autocomplete='off';input.spellcheck=false;resultFilenameInputs.set(input,result);input.addEventListener('input',()=>{if(isCurrent())syncResultFilename(result,input.value)});input.addEventListener('change',()=>{if(isCurrent())syncResultFilename(result,finalizeOutputFilename(input.value,result.format))});const hint=document.createElement('span');hint.className='hint';hint.textContent=t('resultFilenameHint');label.append(title,input,hint);return label}
     function saveGeneratedResult(result){const filename=finalizeOutputFilename(result.filenameDraft??result.filename,result.format);syncResultFilename(result,filename);const a=document.createElement('a');a.href=result.url;a.download=filename;document.body.append(a);a.click();a.remove();toast(t('saved'))}
     function renderResultsList(){const host=$('resultsList');if(!host)return;host.replaceChildren();const graph=canvas?.getGraph?.();const outputs=(graph?.nodes||[]).filter(node=>OUTPUT_TYPES.has(node.type));const ready=outputs.filter(node=>outputResults.has(node.id));if(!ready.length){const empty=document.createElement('div');empty.className='results-empty';empty.textContent=t('noResultsList');host.append(empty);return}for(const output of ready){const result=outputResults.get(output.id);const item=document.createElement('div');item.className='results-item';const head=document.createElement('div');head.className='results-item-head';const info=document.createElement('div');info.className='result-info';const name=createResultFilenameField(result,()=>outputResults.get(output.id)===result);const meta=document.createElement('div');meta.className='result-meta';meta.textContent=resultSize(result);info.append(name,meta);const badge=document.createElement('span');badge.className='results-format';badge.textContent=result.format;head.append(info,badge);const save=document.createElement('button');save.className='save-btn';save.type='button';save.dataset.saveOutput=output.id;save.textContent=outputSaveLabel(output.type);save.addEventListener('click',()=>saveOutput(output.id,result));item.append(head,save);host.append(item)}}
-    function loadRecipes(){try{return RecipeUtils.normalizeRecipes(JSON.parse(localStorage.getItem(RECIPE_STORAGE_KEY)||'[]'))}catch{return []}}
-    function persistRecipes(next){try{localStorage.setItem(RECIPE_STORAGE_KEY,JSON.stringify(next));recipes=next;return true}catch{toast(lang==='ja'?'手順を保存できませんでした。現在の手順はJSONで保存できます。':'Could not save changes on this device. You can still save the pipeline as JSON.');return false}}
+    function loadRecipes(strict=false){
+      try{
+        const data=JSON.parse(localStorage.getItem(RECIPE_STORAGE_KEY)??'[]');
+        const valid=RecipeUtils.normalizeRecipes(data);
+        if(strict&&(!Array.isArray(data)||valid.length!==data.length||new Set(valid.map(r=>r.id)).size!==valid.length))throw new Error('Invalid recipes');
+        return valid;
+      }catch{
+        if(!strict)return [];
+        toast(lang==='ja'?'一覧を読み取れないため保存していません。現在の手順はJSONで保存できます。':'Could not read the recipe list. Changes were not saved. You can export the pipeline as JSON.');
+        return null;
+      }
+    }
+    function refreshRecipes(latest){
+      for(const recipe of recipes){
+        const current=latest.find(r=>r.id===recipe.id);
+        if(JSON.stringify(current)!==JSON.stringify(recipe)){
+          cancelRecipeRun(recipe.id);
+          quickRecipeFiles.delete(recipe.id);
+          if(!current)openRecipeIds.delete(recipe.id);
+        }
+      }
+      recipes=latest;
+      renderRecipeShelf();
+    }
+    function recipeChanged(latest){
+      refreshRecipes(latest);
+      toast(lang==='ja'?'別のタブで手順が変更されました。最新の一覧を確認し、もう一度操作してください。':'A recipe changed in another tab. Check the updated list and try again.');
+    }
+    function persistRecipes(next){try{localStorage.setItem(RECIPE_STORAGE_KEY,JSON.stringify(next));return true}catch{toast(lang==='ja'?'手順を保存できませんでした。現在の手順はJSONで保存できます。':'Could not save changes on this device. You can still save the pipeline as JSON.');return false}}
     function recipeFileMap(recipeId){if(!quickRecipeFiles.has(recipeId))quickRecipeFiles.set(recipeId,new Map());return quickRecipeFiles.get(recipeId)}
     function inputAccept(type){if(type==='parquet-input')return '.parquet,application/vnd.apache.parquet';if(type==='jsonl-input')return '.jsonl,.ndjson,application/x-ndjson,application/json,text/plain';return '.csv,.tsv,text/csv,text/tab-separated-values'}
     function inputKind(type){return type==='parquet-input'?'parquet':type==='jsonl-input'?'jsonl':'csv'}
@@ -5026,8 +5053,34 @@ globalThis.RecipeUtils = RecipeUtils;
     function openRecipeNameDialog(defaultName=''){const dialog=$('recipeNameDialog');const input=$('recipeNameInput');input.value=defaultName;dialog.showModal();requestAnimationFrame(()=>{input.focus();input.select()});return new Promise(resolve=>{recipeNameResolve=resolve})}
     function closeRecipeNameDialog(value=null){if($('recipeNameDialog').open)$('recipeNameDialog').close();recipeNameResolve?.(value);recipeNameResolve=null}
     $('recipeNameCancel').addEventListener('click',()=>closeRecipeNameDialog(null));document.querySelector('[data-recipe-name-cancel]').addEventListener('click',()=>closeRecipeNameDialog(null));$('recipeNameDialog').addEventListener('cancel',e=>{e.preventDefault();closeRecipeNameDialog(null)});$('recipeNameSave').addEventListener('click',()=>{const name=$('recipeNameInput').value.trim();if(name)closeRecipeNameDialog(name)});$('recipeNameInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('recipeNameSave').click()}});
-    async function saveCurrentRecipe(){const name=await openRecipeNameDialog();if(!name)return;const existing=recipes.find(item=>item.name.toLocaleLowerCase()===name.toLocaleLowerCase());if(existing&&!(await askConfirm(t('overwriteRecipeConfirm'))))return;const next=existing?recipes.map(r=>r.id===existing.id?{...r,name,graph:RecipeUtils.sanitizeGraph(canvas.getGraph()),updatedAt:Date.now()}:r):[RecipeUtils.makeRecipe({name,graph:canvas.getGraph()}),...recipes];if(!persistRecipes(next))return;if(existing){cancelRecipeRun(existing.id);quickRecipeFiles.delete(existing.id)}renderRecipeShelf();toast(t('recipeSaved'))}
-    async function deleteRecipe(recipeId){const recipe=recipes.find(item=>item.id===recipeId);if(!recipe)return;if(!(await askConfirm(t('deleteRecipeConfirm'),{confirmLabel:t('delete'),danger:true})))return;if(!persistRecipes(recipes.filter(item=>item.id!==recipeId)))return;cancelRecipeRun(recipeId);quickRecipeFiles.delete(recipeId);openRecipeIds.delete(recipeId);renderRecipeShelf()}
+    async function saveCurrentRecipe(){
+      const name=await openRecipeNameDialog();
+      if(!name)return;
+      const sameName=item=>item.name.toLocaleLowerCase()===name.toLocaleLowerCase();
+      const existing=recipes.find(sameName);
+      if(existing&&!(await askConfirm(t('overwriteRecipeConfirm'))))return;
+      const latest=loadRecipes(true);
+      if(!latest)return;
+      if(JSON.stringify(latest.find(sameName))!==JSON.stringify(existing))return recipeChanged(latest);
+      const next=existing
+        ?latest.map(r=>r.id===existing.id?{...r,name,graph:RecipeUtils.sanitizeGraph(canvas.getGraph()),updatedAt:Date.now()}:r)
+        :[RecipeUtils.makeRecipe({name,graph:canvas.getGraph()}),...latest];
+      if(!existing&&latest.some(r=>r.id===next[0].id))return recipeChanged(latest);
+      if(!persistRecipes(next))return;
+      refreshRecipes(next);
+      toast(t('recipeSaved'));
+    }
+    async function deleteRecipe(recipeId){
+      const recipe=recipes.find(item=>item.id===recipeId);
+      if(!recipe)return;
+      if(!(await askConfirm(t('deleteRecipeConfirm'),{confirmLabel:t('delete'),danger:true})))return;
+      const latest=loadRecipes(true);
+      if(!latest)return;
+      if(JSON.stringify(latest.find(item=>item.id===recipeId))!==JSON.stringify(recipe))return recipeChanged(latest);
+      const next=latest.filter(item=>item.id!==recipeId);
+      if(!persistRecipes(next))return;
+      refreshRecipes(next);
+    }
     async function applyRecipeToCanvas(recipeId){const recipe=recipes.find(item=>item.id===recipeId);if(!recipe)return;let nextGraph;try{nextGraph=RecipeUtils.prepareForCanvas(recipe.graph,NodeEditorCore,registry)}catch{toast(t('invalidPipeline'));return}if(!(await askConfirm(t('applyRecipeConfirm'))))return;for(const id of fileRuntime.keys())releaseRegisteredInput(id);fileRuntime.clear();runtimeStatusStore.clearAll();invalidateOutputs();switchMobilePanel('canvas');canvas.setGraph(nextGraph,{preserveSelection:false,resetHistory:true});const files=recipeFileMap(recipe.id);for(const input of RecipeUtils.inputNodes(nextGraph)){const file=files.get(input.id);if(file)fileRuntime.set(input.id,{file,revision:++fileRevision,virtualName:null})}canvas.setGraph(canvas.getGraph(),{preserveSelection:true});canvas.fitView({maxZoom:1.1});renderInspector();syncCanvasEmpty();toast(recipe.name)}
     function savePipelineJson(){const text=RecipeUtils.stringifyPipeline(canvas.getGraph(),{appVersion:APP_CONFIG.version});const blob=new Blob([text],{type:'application/json;charset=utf-8'});const url=URL.createObjectURL(blob);blobUrls.add(url);const a=document.createElement('a');a.href=url;a.download='data-pipeline.json';document.body.append(a);a.click();a.remove();setTimeout(()=>{URL.revokeObjectURL(url);blobUrls.delete(url)},0);toast(t('pipelineSaved'))}
     async function openPipelineFile(file){try{const graph=RecipeUtils.prepareForCanvas(RecipeUtils.parsePipeline(await file.text()),NodeEditorCore,registry);if(!(await askConfirm(t('openPipelineConfirm'))))return;for(const id of fileRuntime.keys())releaseRegisteredInput(id);fileRuntime.clear();runtimeStatusStore.clearAll();invalidateOutputs();switchMobilePanel('canvas');canvas.setGraph(graph,{preserveSelection:false,resetHistory:true});canvas.fitView({maxZoom:1.1});renderInspector();syncCanvasEmpty();toast(t('pipelineOpened'))}catch{toast(t('invalidPipeline'))}}

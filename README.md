@@ -206,3 +206,7 @@ Label the CSV delimiter, distinguish current nodes from pressed connections and 
 ## v1.1.2
 
 Nodes keep their names and selection state. Assistive technology can distinguish the node palette from the settings panel.
+
+## v1.1.3
+
+Saving a recipe keeps recipes added in another tab. If the selected recipe changes during confirmation, the list refreshes without overwriting or deleting it.
