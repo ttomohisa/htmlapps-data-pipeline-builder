@@ -202,3 +202,7 @@ In Help, open **About this app** for the version, UTC build time, full app licen
 ## v1.1.1
 
 Label the CSV delimiter, distinguish current nodes from pressed connections and announce editor actions in the selected language.
+
+## v1.1.2
+
+Nodes keep their names and selection state. Assistive technology can distinguish the node palette from the settings panel.

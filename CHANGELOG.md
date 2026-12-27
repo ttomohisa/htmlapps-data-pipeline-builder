@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2 - 2026-12-27
+
+- Nodes keep their names and selection state. Assistive technology can distinguish the node palette from the settings panel.
+
 ## 1.1.1 - 2026-12-26
 
 - Label the CSV delimiter, distinguish current nodes from pressed connections and announce editor actions in the selected language.
