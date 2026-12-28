@@ -1,4 +1,4 @@
-Data Pipeline Builder v1.1.3
+Data Pipeline Builder v1.1.4
 
 Open dist/index.html from the extracted release ZIP in a browser. No server is required.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4 - 2026-12-28
+
+- Tap a connector to focus it and start a connection. To cancel, tap the same connector again or press Esc.
+
 ## 1.1.3 - 2026-12-28
 
 - Saving a recipe keeps recipes added in another tab. If the selected recipe changes during confirmation, the list refreshes without overwriting or deleting it.
