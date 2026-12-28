@@ -210,3 +210,7 @@ Nodes keep their names and selection state. Assistive technology can distinguish
 ## v1.1.3
 
 Saving a recipe keeps recipes added in another tab. If the selected recipe changes during confirmation, the list refreshes without overwriting or deleting it.
+
+## v1.1.4
+
+Tap a connector to focus it and start a connection. To cancel, tap the same connector again or press Esc.

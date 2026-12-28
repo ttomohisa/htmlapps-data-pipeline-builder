@@ -110,3 +110,7 @@ Keep source in one HTML while it remains understandable. When an app grows subst
 - No runtime external resource.
 - Clear state ownership.
 - A build that fails on missing input.
+
+## v1.1.4
+
+The app uses the existing NodeCanvas pending-connection callback to focus the pressed port on a touch start or a change of endpoint. It leaves keyboard focus alone on cancellation, completion and drag gestures. The shared editor and saved graph format stay unchanged.
