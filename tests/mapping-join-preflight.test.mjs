@@ -6,6 +6,17 @@ import recipes from '../src/recipe-utils.mjs';
 const { mapInputColumns, summarizeJoin, joinTables } = utils;
 const table=(...ids)=>({columns:['id'],rows:ids.map(id=>({id}))});
 const keys=[{left:'id',right:'id'}];
+test('preflight, preview and full joins reject unsupported types and keep the legacy default',()=>{
+  const left=table(1,2),right=table(2);
+  for(const type of ['outer','',false,null,42,['inner']]){
+    assert.throws(()=>summarizeJoin(left,right,{keys,type}),{code:'INVALID_JOIN_TYPE'});
+    assert.throws(()=>joinTables(left,right,{keys,type,limit:100}),{code:'INVALID_JOIN_TYPE'});
+    assert.throws(()=>joinTables(left,right,{keys,type}),{code:'INVALID_JOIN_TYPE'});
+  }
+  assert.deepEqual(joinTables(left,right,{keys}),joinTables(left,right,{keys,type:'inner'}));
+  assert.equal(summarizeJoin(left,right,{keys,type:'LEFT'}).projected,2n);
+});
+
 test('mapping binds actual→expected without changing file, other columns, nested values or Parquet column types',()=>{
   const input={columns:['商品コード','値'], rows:[{'商品コード':'001','値':{n:2}}], parquetSchema:[{name:'商品コード',type:'BYTE_ARRAY'},{name:'値',type:'INT32'}],totalRows:1};
   const before=structuredClone(input);
@@ -15,6 +26,18 @@ test('mapping binds actual→expected without changing file, other columns, nest
   assert.deepEqual(input,before);assert.equal(out.totalRows,1);
   assert.deepEqual(mapInputColumns({columns:[' A ','B'],rows:[{' A ':1,B:2}]},[{from:' A ',to:'B'},{from:'B',to:' A '}]).rows,[{B:1,' A ':2}]);
   assert.equal(mapInputColumns(input,[]),input);
+});
+test('only input mappings are session-only, while Rename Columns still round-trips',()=>{
+  const mappings=[{from:'code',to:'sku'}];
+  const graph={nodes:[
+    {id:'a',type:'csv-input',data:{header:true,mappings}},
+    {id:'b',type:'rename-columns',data:{mappings}}
+  ],edges:[]};
+  for(const saved of [recipes.parsePipeline(recipes.stringifyPipeline(graph)),recipes.makeRecipe({name:'Test',graph}).graph]){
+    assert.deepEqual(saved.nodes[0].data,{header:true});
+    assert.deepEqual(saved.nodes[1].data,{mappings});
+  }
+  assert.deepEqual(graph.nodes[0].data.mappings,mappings);
 });
 test('mapping rejects output collisions, duplicate source, missing column, ambiguous headers and blank targets',()=>{
   const input={columns:['id','sku'],rows:[]};

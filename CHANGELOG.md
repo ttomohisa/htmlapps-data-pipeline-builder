@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.5 - 2027-01-01
+
+- Apply to Canvas now keeps the column mappings for the selected files. Replacing a file or reloading clears its mappings.
+- JSONL, CSV and TSV previews and column pickers find columns beyond the first 100 rows. Open a shortened cell by clicking, tapping or pressing Enter.
+- Unsupported join types block both size checks and execution until corrected. Editing a running pipeline discards stale results and keeps Run disabled until processing ends.
+- The recipe shelf warns when saved recipes cannot be read and protects the stored list from accidental replacement.
+
 ## 1.1.4 - 2026-12-28
 
 - Tap a connector to focus it and start a connection. To cancel, tap the same connector again or press Esc.

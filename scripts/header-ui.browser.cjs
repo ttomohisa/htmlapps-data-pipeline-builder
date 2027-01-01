@@ -6,6 +6,7 @@ const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright');
 const checkRecipeControls = require('./recipe-controls.browser.cjs');
+const checkPreview = require('./preview.browser.cjs');
 const root = path.resolve(__dirname, '..');
 const config = JSON.parse(fs.readFileSync(path.join(root, 'app.config.json'), 'utf8'));
 const evidence = path.resolve(root, 'test-results/header-ui');
@@ -15,7 +16,7 @@ async function main() {
   const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH || undefined});
   try {
     for (const language of ['ja', 'en']) for (const [width, height] of [[320,568],[360,640],[390,844],[1360,900]]) {
-      const context = await browser.newContext({viewport:{width,height}, locale:language, reducedMotion:'reduce'});
+      const context = await browser.newContext({viewport:{width,height}, locale:language, hasTouch:width===390, reducedMotion:'reduce'});
       const page = await context.newPage(), errors = [], requests = [];
       const label = `${language}-${width}`;
       page.on('pageerror', e => errors.push(e.message));
@@ -75,6 +76,7 @@ async function main() {
         await languageButton.click();
         assert.equal(await page.locator('html').getAttribute('lang'),language);
         if (width===320 || width===1360) await checkRecipeControls(page,width);
+        if (width===390 || width===1360) await checkPreview(page,width);
         assert.deepEqual(errors, [], label + ': no runtime errors');
         assert.deepEqual(requests, [], label + ': no external requests');
         console.log('PASS ' + label);

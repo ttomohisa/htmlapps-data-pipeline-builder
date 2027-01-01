@@ -106,7 +106,7 @@ test('source template blocks runtime connections and embeds Core at build time',
   const html = fs.readFileSync(htmlPath, 'utf8');
   assert.match(html, /connect-src 'none'/);
   assert.match(html, /__NODE_EDITOR_CORE_JS__/);
-  assert.match(html, /function parseDelimited/);
+  assert.match(html, /DataTableUtils\.parseDelimited/);
   assert.match(html, /function stringifyDelimited/);
   assert.match(html, /let canvas=null/);
   assert.doesNotMatch(html, /ensureDuckDB|read_csv_auto|AsyncDuckDB|arrowRows/);

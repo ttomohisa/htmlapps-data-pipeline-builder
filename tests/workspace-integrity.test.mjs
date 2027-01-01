@@ -28,16 +28,37 @@ function harness() {
     ${['releaseUncommittedResults','invalidateOutputs','clearRecipeResults','cancelRecipeRun','runPipeline','runQuickRecipe'].map(implementation).join('\n')}
     return {outputResults,activeRecipeResults,blobUrls,invalidateOutputs,cancelRecipeRun,runPipeline,runQuickRecipe,setOutputs(n){outputs=Array.from({length:n},(_,i)=>({id:'output'+i,type:'csv-output'}))}};
   `);
-  return {...setup($,reads,revoked,deferred),reads,revoked};
+  return {...setup($,reads,revoked,deferred),reads,revoked,runButton:$('runBtn')};
 }
-test('an older file read cannot publish results after the active input is replaced and run again',async()=>{
-  const app=harness(),first=app.runPipeline();app.invalidateOutputs();const latest=app.runPipeline();
-  app.reads[1].resolve('B');await latest;app.reads[0].resolve('A');await first;
+test('editing during a run keeps Run locked until the stale read settles and discards its output',async()=>{
+  const app=harness(),first=app.runPipeline();
+  assert.equal(app.runButton.disabled,true);
+  app.invalidateOutputs();
+  assert.equal(app.runButton.disabled,true);
+  assert.equal(app.runButton.textContent,'running');
+  await app.runPipeline();
+  assert.equal(app.reads.length,1);
+  app.reads[0].resolve('A');await first;
+  assert.equal(app.outputResults.size,0);
+  assert.equal(app.runButton.disabled,false);
+  assert.equal(app.runButton.textContent,'runAllOutputs');
+  const latest=app.runPipeline();app.reads[1].resolve('B');await latest;
   assert.deepEqual([...app.outputResults.values()].map(v=>v.label),['B']);assert.deepEqual([...app.blobUrls],['blob:B']);
 });
 test('a failing second output never exposes or leaks a partially successful first output',async()=>{
   const app=harness();app.setOutputs(2);const run=app.runPipeline();app.reads[0].resolve('one');
   await new Promise(r=>setImmediate(r));app.reads[1].resolve('bad');await run;
+  assert.equal(app.outputResults.size,0);assert.deepEqual([...app.blobUrls],[]);assert.deepEqual(app.revoked,['blob:one']);
+  assert.equal(app.runButton.disabled,false);
+});
+test('invalidating a partially completed run releases staged URLs before the next run',async()=>{
+  const app=harness();app.setOutputs(2);const run=app.runPipeline();app.reads[0].resolve('one');
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual([...app.blobUrls],['blob:one']);
+  app.invalidateOutputs();app.invalidateOutputs();
+  assert.equal(app.runButton.disabled,true);
+  app.reads[1].resolve('two');await run;
+  assert.equal(app.runButton.disabled,false);
   assert.equal(app.outputResults.size,0);assert.deepEqual([...app.blobUrls],[]);assert.deepEqual(app.revoked,['blob:one']);
 });
 test('latest Quick Recipe file wins even if the previous read ends last',async()=>{
@@ -78,6 +99,28 @@ test('a rejected recipe write leaves the shelf, assigned files and running recip
   assert.equal(app.quickRecipeFiles.get('saved'),1);assert.ok(app.openRecipeIds.has('saved'));
   assert.deepEqual(app.renders,[]);assert.deepEqual(app.cancelled,[]);
   assert.equal(app.toasts.length,3);assert.ok(app.toasts.every(m=>m.includes('Could not save')));
+});
+
+test('a damaged recipe list is distinguished from empty storage and is never overwritten',async()=>{
+  const saved=recipe.makeRecipe({name:'Weekly',graph:{nodes:[],edges:[]}});
+  const init=new Function('RecipeUtils','raw',`
+    const t=key=>key,RECIPE_STORAGE_KEY='recipes',writes=[],toasts=[];
+    let recipeReadError=false;
+    const localStorage={getItem:()=>raw,setItem:(key,value)=>writes.push(value)};
+    const openRecipeNameDialog=async()=>'New',toast=msg=>toasts.push(msg);
+    ${['loadRecipes','saveCurrentRecipe','persistRecipes'].map(implementation).join('\n')}
+    const recipes=loadRecipes();
+    return {recipeReadError,recipes,saveCurrentRecipe,writes,toasts};
+  `);
+  for(const raw of [null,'[]'])assert.equal(init(recipe,raw).recipeReadError,false);
+  for(const raw of ['{not json','null','{}','[null]',JSON.stringify([saved,null]),JSON.stringify([saved,saved])]){
+    const app=init(recipe,raw);
+    assert.equal(app.recipeReadError,true);
+    if(raw.includes('Weekly'))assert.equal(app.recipes[0].name,'Weekly');
+    await app.saveCurrentRecipe();
+    assert.deepEqual(app.writes,[]);
+    assert.deepEqual(app.toasts,['recipeReadError']);
+  }
 });
 
 test('rejected Pipeline JSON cannot discard the current input, results, or edit history',async()=>{

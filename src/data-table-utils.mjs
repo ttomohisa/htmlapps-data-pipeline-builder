@@ -97,36 +97,35 @@ function detectDelimiter(text) {
   return best;
 }
 
-function inferSchema(columns, rows) {
+// Collect types and counts while scanning. A late column needs no backfill:
+// absent JSONL keys are null, while missing delimited fields are empty strings.
+function columnStats() {
+  return { type: null, emptyCount: 0, observedCount: 0 };
+}
+
+function observeValue(stats, value) {
+  if (value == null) return;
+  if (value === '') { stats.emptyCount++; return; }
+  stats.observedCount++;
+  if (stats.type !== 'mixed') stats.type = mergeType(stats.type, scalarType(value));
+}
+
+function columnSchema(name, stats, rowCount, missingIsEmpty = false) {
+  const { type, observedCount } = stats;
+  const emptyCount = missingIsEmpty ? rowCount - observedCount : stats.emptyCount;
+  const nullCount = rowCount - observedCount - emptyCount;
+  return { name, type: type || 'string', nullable: nullCount > 0, nullCount, emptyCount, observedCount };
+}
+
+function inferSchema(columns, rows, knownSchema = []) {
   const safeColumns = Array.isArray(columns) ? columns.map(String) : [];
   const safeRows = Array.isArray(rows) ? rows : [];
+  const known = new Map(knownSchema.map(column => [column.name, column]));
   return safeColumns.map(name => {
-    let type = null;
-    let nullCount = 0;
-    let emptyCount = 0;
-    let observedCount = 0;
-    for (const row of safeRows) {
-      const value = row?.[name];
-      if (value === null || value === undefined) {
-        nullCount++;
-        continue;
-      }
-      if (value === '') {
-        emptyCount++;
-        continue;
-      }
-      observedCount++;
-      type = mergeType(type, scalarType(value));
-      if (type === 'mixed') break;
-    }
-    return {
-      name,
-      type: type || 'string',
-      nullable: nullCount > 0,
-      nullCount,
-      emptyCount,
-      observedCount
-    };
+    if (known.has(name)) return known.get(name);
+    const stats = columnStats();
+    for (const row of safeRows) observeValue(stats, row?.[name]);
+    return columnSchema(name, stats, safeRows.length);
   });
 }
 
@@ -156,12 +155,16 @@ function stringifyJsonl(data) {
 }
 
 function parseJsonl(text, limit = Infinity) {
-  const columns = [];
-  const seen = new Set();
+  const bounded = Number.isFinite(limit);
+  const fields = new Map();
   const rawRows = [];
-  const lines = String(text ?? '').replace(/^\uFEFF/, '').split(/\r?\n/);
-  for (let index = 0; index < lines.length; index++) {
-    const source = lines[index].trim();
+  let totalRows = 0;
+  // Do not retain a split array of every line for a small preview.
+  text = String(text ?? '');
+  for (let start = 0, index = 0; start < text.length; index++) {
+    const end = text.indexOf('\n', start);
+    const source = text.slice(start, end < 0 ? text.length : end).trim();
+    start = end < 0 ? text.length : end + 1;
     if (!source) continue;
     let value;
     try {
@@ -180,18 +183,57 @@ function parseJsonl(text, limit = Infinity) {
       throw error;
     }
     for (const key of Object.keys(value)) {
-      if (!seen.has(key)) {
-        seen.add(key);
-        columns.push(key);
-      }
+      if (!fields.has(key)) fields.set(key, bounded ? columnStats() : null);
+      if (bounded) observeValue(fields.get(key), value[key]);
     }
-    rawRows.push(value);
-    if (rawRows.length >= limit) break;
+    if (rawRows.length < limit) rawRows.push(value);
+    totalRows++;
   }
+  const columns = [...fields.keys()];
   const rows = rawRows.map(row => Object.fromEntries(columns.map(column => [column, Object.hasOwn(row, column) ? row[column] : null])));
-  return { columns, rows };
+  if (!bounded) return { columns, rows };
+  const schema = columns.map(name => columnSchema(name, fields.get(name), totalRows));
+  return { columns, rows, schema, totalRows };
 }
 
+function parseDelimited(text, delimiter, hasHeader = true, limit = Infinity) {
+  const bounded = Number.isFinite(limit);
+  const rawRows = [], columns = [], stats = [];
+  let headerPending = hasHeader, totalRows = 0;
+  let row = [], field = '', quoted = false;
+  function acceptRow() {
+    if (row.length === 1 && row[0] === '') return;
+    // Later records can be wider even when the file has a header.
+    for (let i = columns.length; i < row.length; i++) {
+      columns.push(headerPending && row[i] ? row[i] : `column_${i + 1}`);
+      if (bounded) stats.push(columnStats());
+    }
+    if (headerPending) { headerPending = false; return; }
+    if (bounded) for (let i = 0; i < row.length; i++) observeValue(stats[i], row[i]);
+    if (rawRows.length < limit) rawRows.push(row);
+    totalRows++;
+  }
+  for (let i = 0; i <= text.length; i++) {
+    const ch = i < text.length ? text[i] : '\n';
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else field += ch;
+    } else if (ch === '"' && field === '') quoted = true;
+    else if (ch === delimiter) { row.push(field); field = ''; }
+    else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && text[i + 1] === '\n') i++;
+      row.push(field);
+      acceptRow();
+      row = [];
+      field = '';
+    } else field += ch;
+  }
+  const rows = rawRows.map(values => Object.fromEntries(columns.map((name, i) => [name, values[i] ?? ''])));
+  if (!bounded) return { columns, rows };
+  const schema = columns.map((name, i) => columnSchema(name, stats[i], totalRows, true));
+  return { columns, rows, schema, totalRows };
+}
 
 function tableError(code, message, details = {}) {
   const error = new Error(message);
@@ -232,7 +274,9 @@ function renameColumns(data, mappings) {
     unique.add(column);
   }
   const rows = data.rows.map(row => Object.fromEntries(data.columns.map((column, index) => [columns[index], row?.[column] ?? null])));
-  return cloneTable(data, { columns, rows });
+  const result = cloneTable(data, { columns, rows });
+  if (data.schema) result.schema = data.schema.map(c => ({ ...c, name: renameMap.get(c.name) || c.name }));
+  return result;
 }
 
 function sortableValue(value) {
@@ -276,7 +320,9 @@ function limitRows(data, limit) {
   const count = Number(limit);
   if (!Number.isInteger(count) || count < 0) throw tableError('INVALID_LIMIT', 'Limit must be a non-negative integer.', { value: limit });
   const totalRows = Number.isFinite(data?.totalRows) ? Math.min(data.totalRows, count) : Math.min(data?.rows?.length || 0, count);
-  return cloneTable(data, { rows: data.rows.slice(0, count), totalRows });
+  const result = cloneTable(data, { rows: data.rows.slice(0, count), totalRows });
+  if (totalRows < data.totalRows) delete result.schema;
+  return result;
 }
 
 function castScalar(value, type) {
@@ -340,7 +386,9 @@ function castColumns(data, casts, failureMode = 'error') {
     }
     return next;
   });
-  return cloneTable(data, { rows });
+  const result = cloneTable(data, { rows });
+  if (data.schema) result.schema = data.schema.filter(c => !rules.some(rule => rule.column === c.name));
+  return result;
 }
 
 function stableValueKey(value) {
@@ -372,7 +420,9 @@ function cleanText(data, options = {}) {
     }
     return result;
   });
-  return cloneTable(data, { rows });
+  const result = cloneTable(data, { rows });
+  if (data.schema) result.schema = data.schema.filter(c => !selected.has(c.name));
+  return result;
 }
 
 function deduplicateRows(data, columns = null) {
@@ -493,9 +543,9 @@ function handleNulls(data, options = {}) {
 }
 
 
-function normalizedJoinType(type) {
-  const value = String(type || 'inner').toLowerCase();
-  return ['inner', 'left', 'right', 'full'].includes(value) ? value : 'inner';
+function normalizedJoinType(type = 'inner') {
+  const value = typeof type === 'string' ? type.toLowerCase() : '';
+  return ['inner', 'left', 'right', 'full'].includes(value) ? value : null;
 }
 
 // Encode a typed tuple, rather than joining cell values with a separator that can occur in data.
@@ -531,7 +581,9 @@ function joinedRightColumnNames(leftColumns, rightColumns) {
   return names;
 }
 
-function checkedJoinKeys(left, right, options) {
+function checkedJoinOptions(left, right, options) {
+  const type = normalizedJoinType(options.type);
+  if (!type) throw tableError('INVALID_JOIN_TYPE', 'Unsupported join type.');
   function headerName(table, raw) {
     const exact = String(raw ?? '');
     // Respect real surrounding spaces. Old hand-written recipes sometimes padded an unpadded key.
@@ -546,12 +598,11 @@ function checkedJoinKeys(left, right, options) {
   requireColumns(left, keys.map(rule => rule.left));
   requireColumns(right, keys.map(rule => rule.right));
 
-  return [keys.map(rule => rule.left), keys.map(rule => rule.right)];
+  return { type, leftKeys: keys.map(rule => rule.left), rightKeys: keys.map(rule => rule.right) };
 }
 
 function summarizeJoin(left, right, options = {}) {
-  const [leftKeys, rightKeys] = checkedJoinKeys(left, right, options);
-  const type = normalizedJoinType(options.type);
+  const { type, leftKeys, rightKeys } = checkedJoinOptions(left, right, options);
   function countKeys(rows, keys) {
     const counts = new Map();
     for (const row of rows) {
@@ -588,8 +639,7 @@ function summarizeJoin(left, right, options = {}) {
 }
 
 function joinTables(left, right, options = {}) {
-  const [leftKeys, rightKeys] = checkedJoinKeys(left, right, options);
-  const type = normalizedJoinType(options.type);
+  const { type, leftKeys, rightKeys } = checkedJoinOptions(left, right, options);
   const leftColumns = left.columns, rightColumns = right.columns;
   const rightNames = joinedRightColumnNames(leftColumns, rightColumns);
   const columns = [...leftColumns, ...rightColumns.map(c => rightNames.get(c))];
@@ -649,7 +699,7 @@ function joinTables(left, right, options = {}) {
   return {columns, rows, ...(Number.isFinite(limit) ? {totalRows:count} : {}), joinColumnMap:Object.fromEntries(rightNames)};
 }
 
-// A file alias belongs to one recipe run binding, never to graph data or the original file.
+// A file alias belongs to the current input binding, never to graph data or the original file.
 // Preserve exact header spelling and types (including Parquet physical/logical schema).
 function mapInputColumns(data, rules) {
   if (!rules?.length) return data;
@@ -825,6 +875,7 @@ const DataTableUtils = Object.freeze({
   detectDelimiter,
   inferSchema,
   parseJsonl,
+  parseDelimited,
   stringifyJsonl,
   formatPreviewValue,
   renameColumns,
@@ -835,6 +886,7 @@ const DataTableUtils = Object.freeze({
   deduplicateRows,
   filterRows,
   handleNulls,
+  normalizedJoinType,
   joinTables,
   summarizeJoin,
   mapInputColumns,
