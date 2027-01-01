@@ -55,6 +55,52 @@ test('JSONL parser reports the failing source line', () => {
   );
 });
 
+test('bounded JSONL previews discover late keys and infer types across the whole file', () => {
+  const text = Array.from({length: 150}, (_, id) => JSON.stringify(id === 149 ? {id, bonus: true} : {id})).join('\r\n');
+  const full = DataTableUtils.parseJsonl(text);
+  const preview = DataTableUtils.parseJsonl(text, 100);
+  assert.deepEqual(preview.columns, ['id', 'bonus']);
+  assert.equal(preview.totalRows, 150);
+  assert.deepEqual(preview.rows, full.rows.slice(0, 100));
+  assert.deepEqual(preview.rows[0], {id: 0, bonus: null});
+  assert.deepEqual(preview.schema, DataTableUtils.inferSchema(full.columns, full.rows));
+  assert.equal(preview.schema[1].type, 'boolean');
+  assert.equal(preview.schema[1].nullCount, 149);
+  assert.equal(full.rows.length, 150);
+  assert.deepEqual(JSON.parse(DataTableUtils.stringifyJsonl(full).trim().split('\n').at(-1)), {id: 149, bonus: true});
+  assert.throws(() => DataTableUtils.parseJsonl(text + '\n\nnot-json', 100), {code: 'JSONL_PARSE', line: 152});
+});
+
+test('limited delimited previews include late fields without counting quoted newlines or delimiters', () => {
+  for (const header of [true, false]) for (const delimiter of [',', '\t']) {
+    const text = (header ? 'id\r\n' : '') + '1\r\n'.repeat(149) + ['2', '"a' + delimiter + 'b\r\n""c"""', '3.5'].join(delimiter);
+    const preview = DataTableUtils.parseDelimited(text, delimiter, header, 100);
+    const full = DataTableUtils.parseDelimited(text, delimiter, header);
+    assert.deepEqual(preview.columns, [header ? 'id' : 'column_1', 'column_2', 'column_3']);
+    assert.equal(preview.totalRows, 150);
+    assert.deepEqual(preview.rows, full.rows.slice(0, 100));
+    assert.equal(preview.rows[0].column_2, '');
+    assert.deepEqual(preview.schema, DataTableUtils.inferSchema(full.columns, full.rows));
+    assert.equal(preview.schema[2].type, 'number');
+    assert.equal(preview.schema[2].emptyCount, 149);
+    assert.equal(full.rows[149].column_2, 'a' + delimiter + 'b\r\n"c"');
+  }
+});
+
+test('preview schema follows mapped and renamed columns and drops counts invalidated by a limit', () => {
+  const input = DataTableUtils.parseJsonl('{"a":1}\n{"a":"text"}\n{"b":true}\n{}', 2);
+  assert.equal(input.schema[0].type, 'mixed');
+  assert.equal(input.schema[0].nullCount, 2);
+  const mapped = DataTableUtils.mapInputColumns(input, [{from:'b', to:'flag'}]);
+  const renamed = DataTableUtils.renameColumns(mapped, [{from:'flag', to:'enabled'}]);
+  const schema = table => DataTableUtils.inferSchema(table.columns, table.rows, table.schema);
+  assert.deepEqual(schema(renamed)[1], {...input.schema[1], name:'enabled'});
+  const limited = DataTableUtils.limitRows(renamed, 1);
+  assert.equal(schema(limited)[1].nullCount, 1);
+  assert.equal(schema(limited)[0].type, 'integer');
+  assert.equal(schema(input)[1].type, 'boolean');
+});
+
 test('preview values stringify nested JSON without losing null and empty distinctions', () => {
   assert.equal(DataTableUtils.formatPreviewValue(null), 'NULL');
   assert.equal(DataTableUtils.formatPreviewValue(''), '');

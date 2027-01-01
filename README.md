@@ -66,6 +66,10 @@ The standalone HTML does not need a server for data processing and has no runtim
 6. Select **Run all outputs**. Running the pipeline does not automatically download anything.
 7. Review each output, edit **Save filename** if needed, and save the files you want.
 
+The preview shows the first 100 rows. The app checks the whole JSONL, CSV or TSV input for columns, so a field that first appears on row 150 is still available in the column pickers. Click or tap an underlined value to read it in full, or focus it with Tab and press Enter. This also works in the enlarged preview.
+
+If you change an input, setting or connection during a run, the app discards the old results. You can run the updated pipeline when processing finishes.
+
 To reproduce the screenshot, use a CSV with one order per row and a column named `Time`. Connect **CSV Input → Group By → CSV Output**. Under **Group columns**, select `Time`; keep the **Count** aggregation and name its output `Orders`. Nine orders (3 morning, 4 lunch, 2 evening) become three rows. To connect nodes on a phone, tap the output port and then the next input port. With a keyboard, focus each port and press Enter or Space; Escape cancels a pending connection.
 
 The Canvas result cards, result list, and Quick Recipe results let you rename each generated download without running the pipeline again. CSV / JSONL / Parquet extensions follow the generated format, including when an extension was already entered. Unsafe filename characters are replaced; an empty name becomes `output`. These names last for the current results only and do not change Output settings, Pipeline JSON, Recipes, or Undo / Redo. Running again starts from the saved Output settings.
@@ -77,15 +81,17 @@ Open **Saved recipes & JSON** above the workspace. Use **Save Recipe** to keep t
 When you expand a saved Recipe, assign each required input with the file picker or drag and drop. Then choose:
 
 - **Use this Recipe** — Run it with the assigned files without replacing the current Canvas.
-- **Apply to Canvas** — Replace the current Canvas with the saved pipeline after confirmation.
+- **Apply to Canvas** — After confirmation, load the saved pipeline, assigned files and their current column mappings on the Canvas.
 
-If this month’s file uses a different header, choose the file for that input and open **Map columns**. For example, match the file’s `Product code` to the recipe’s `SKU`, then run the recipe. The match applies to that file in this session; it does not rename columns in your source file, edit the saved recipe or alter the canvas. Replacing the file clears its matches. Leave a header as it is if it already matches the Recipe. Each resulting column name must be unique.
+If this month’s file uses a different header, choose the file for that input and open **Map columns**. For example, match the file’s `Product code` to the recipe’s `SKU`. Each resulting column name must be unique. The source file stays unchanged. Mappings last until you replace that file or reload the page. Recipes and Pipeline JSON omit them.
 
 [Example: map Product code to SKU](assets/screenshot-mapping-en.png)
 
-Saved Recipes remain available after reloading. The canvas is not automatically saved; unsaved edits, selected input files, and generated results do not survive a reload. Clearing site data can remove Recipes. For a portable backup, save a Pipeline JSON; it works even if browser storage is unavailable.
+Saved Recipes remain available after reloading. Unsaved Canvas edits, selected files and generated results disappear on reload. Clearing site data can remove Recipes. If the app cannot read the saved list, it shows a warning and blocks writes to protect the list. You can still save the current pipeline as JSON.
 
 ### Check how many rows a join will produce
+
+If an imported pipeline uses an unsupported join type, choose Inner, Left, Right or Full before checking the size or running the join.
 
 Choose the Join node, set its type and keys, then use **Check join size** before running the pipeline. If two sales rows and two product-master rows share the same SKU, those rows make four matches, not two. The check counts rows from both inputs and reports the projected output, repeated keys and unmatched rows without building this join’s output table. It neither removes duplicate rows nor changes the join. A saved Recipe that contains a Join also lets you check it with the files you just assigned, including their column mappings.
 

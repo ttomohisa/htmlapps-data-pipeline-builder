@@ -60,4 +60,50 @@ module.exports = async function checkRecipeControls(page, width) {
   assert.ok((await report.innerText()).includes('2 × 2 = 4'), 'repeated keys explain row expansion');
   assert.ok(await report.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'no horizontal report overflow');
   assert.ok(await check.isEnabled());
+
+  await page.locator('.recipe-card-actions .primary').click();
+  assert.match(await page.locator('#recipeResultsDialog .result-meta').innerText(), /^4(行| rows)/);
+  await page.keyboard.press('Escape');
+  const applyToCanvas=page.locator('.recipe-card-actions button').first();
+  await applyToCanvas.click();
+  await page.locator('#confirmCancel').click();
+  assert.equal(await page.locator('#nodeCanvas .node-card-file[title="sales.csv"]').count(),0);
+  await applyToCanvas.click();
+  await page.locator('#confirmOk').click();
+  await page.locator('#recipeShelf > summary').click();
+  async function inspect(id) {
+    if(width<=900)await page.locator('[data-mobile-panel="canvas"]').click();
+    await page.locator('.nec-node[data-node-id="'+id+'"]').press('Enter');
+    if(width<=900)await page.locator('[data-mobile-panel="inspector"]').click();
+  }
+  await inspect('sales');
+  const headers=page.locator('#inspectorContent .preview-table th');
+  assert.equal(await headers.first().innerText(),'sku');
+  await inspect('join');
+  assert.equal(await page.locator('[data-join-left]').inputValue(),'sku');
+  await page.locator('[data-check-join]').click();
+  await page.locator('#inspectorContent [data-projected-rows="4"]').waitFor();
+  await page.locator('#runBtn').click();
+  await page.locator('[data-save-result]').waitFor();
+  assert.equal(await page.locator('#inspectorContent tbody tr').count(),4);
+  assert.deepEqual(await headers.allTextContents(),['sku','sku_right']);
+  await inspect('sales');
+  await page.locator('[data-file-input]').setInputFiles({name:'other.csv',mimeType:'text/csv',buffer:Buffer.from('code\nB\n')});
+  assert.equal(await headers.first().innerText(),'code');
+  assert.equal(await page.locator('#resultsBtn').isEnabled(),false);
+
+  // An unsupported imported type must be visible and repairable, even before assigning files.
+  graph.nodes.find(node=>node.id==='join').data.type='outer';
+  await page.locator('#pipelineFileInput').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(recipe))});
+  await page.locator('#confirmOk').click();
+  await inspect('join');
+  const joinType=page.locator('[data-setting="join-type"]');
+  assert.equal(await joinType.inputValue(),'');
+  await page.locator('[data-check-join]').click();
+  const warning=await page.locator('#inspectorContent [data-join-report]').innerText();
+  assert.match(warning,/Inner.*Full/);
+  await page.locator('#runBtn').click();
+  assert.equal(await page.locator('#statusTitle').innerText(),warning);
+  await joinType.selectOption('left');
+  assert.equal(await joinType.inputValue(),'left');
 };

@@ -14,7 +14,7 @@ function sanitizeGraph(graph) {
     delete node.preview;
     delete node.result;
     if (INPUT_TYPES.has(node.type) && node.data && typeof node.data === 'object') {
-      for (const key of ['file', 'fileName', 'filename', 'path', 'blobUrl', 'preview', 'result', 'runtime']) delete node.data[key];
+      for (const key of ['file', 'fileName', 'filename', 'path', 'blobUrl', 'preview', 'result', 'runtime', 'mappings']) delete node.data[key];
     }
   }
   return clean;
